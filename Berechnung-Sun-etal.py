@@ -66,9 +66,28 @@ def doppelgitter(SE1, gamma1, SE2, gamma2, abstand, lambda_mm):
     return SE
 
 
+
+
+
+
+
+
 # ###################
 #  Gitterparameter  #
 # ###################
+
+# Gitter fein
+w = 1.29       # Maschenweite in mm
+d = 0.3        # Drahtdurchmesser in mm
+
+# Abstand zwischen den Gittern bei Doppelgitter
+l= 5.0       # in mm
+
+
+
+# #########################
+#  Vergleich zur Messsung #
+# #########################
 
 # Gitter fein
 w_fein = 1.29       # Maschenweite in mm
@@ -85,35 +104,22 @@ d_punkt = 0.5       # Drahtdurchmesser in mm
 # Abstand zwischen den Gittern
 abstand = 5.0       # 0,5 cm = 5 mm
 
+
 # Einzelgitter fein
-SE_fein, gamma_fein = einzelgitter(
-    w_fein, d_fein, lambda_mm
-)
+SE_fein, gamma_fein = einzelgitter(w_fein, d_fein, lambda_mm)
 
 # Einzelgitter grob
-SE_grob, gamma_grob = einzelgitter(
-    w_grob, d_grob, lambda_mm
-)
+SE_grob, gamma_grob = einzelgitter(w_grob, d_grob, lambda_mm)
 
 # Einzelgitter punktverschweißt
-SE_punkt, gamma_punkt = einzelgitter(
-    w_punkt, d_punkt, lambda_mm
-)
+SE_punkt, gamma_punkt = einzelgitter(w_punkt, d_punkt, lambda_mm)
 
 
 # Doppelgitter fein (2 identische Gitter)
-SE_doppel_fein = doppelgitter(
-    SE_fein, gamma_fein,
-    SE_fein, gamma_fein,
-    abstand, lambda_mm
-)
+SE_doppel_fein = doppelgitter(SE_fein, gamma_fein, SE_fein, gamma_fein,abstand, lambda_mm)
 
 # Doppelgitter grob (2 identische Gitter)
-SE_doppel_grob = doppelgitter(
-    SE_grob, gamma_grob,
-    SE_grob, gamma_grob,
-    abstand, lambda_mm
-)
+SE_doppel_grob = doppelgitter(SE_grob, gamma_grob, SE_grob, gamma_grob, abstand, lambda_mm)
 
 
 ###################
@@ -123,58 +129,23 @@ SE_doppel_grob = doppelgitter(
 plt.figure(figsize=(12, 7))
 
 # Doppelgitter fein
-plt.plot(
-    f_GHz, SE_doppel_fein,
-    color='blue',
-    linestyle='-',
-    linewidth=2,
-    label='Doppelgitter fein'
-)
+plt.plot( f_GHz, SE_doppel_fein,   color='blue',    linestyle='-',    linewidth=2,    label='Doppelgitter fein')
 
 # Einzelgitter fein
-plt.plot(
-    f_GHz, SE_fein,
-    color='red',
-    linestyle='--',
-    linewidth=2,
-    label='Einzelgitter fein'
-)
+plt.plot(    f_GHz, SE_fein,    color='red',    linestyle='--',    linewidth=2,    label='Einzelgitter fein')
 
 # Einzelgitter punktverschweißt
-plt.plot(
-    f_GHz, SE_punkt,
-    color='gold',
-    linestyle='--',
-    linewidth=2,
-    label='Einzelgitter punktverschweißt'
-)
+plt.plot(    f_GHz, SE_punkt,    color='gold',    linestyle='--',    linewidth=2,    label='Einzelgitter punktverschweißt')
 
 # Einzelgitter grob
-plt.plot(
-    f_GHz, SE_grob,
-    color='purple',
-    linestyle='--',
-    linewidth=2,
-    label='Einzelgitter grob'
-)
+plt.plot(    f_GHz, SE_grob,    color='purple',    linestyle='--',    linewidth=2,    label='Einzelgitter grob')
 
 # Doppelgitter grob
-plt.plot(
-    f_GHz, SE_doppel_grob,
-    color='green',
-    linestyle='-',
-    linewidth=2,
-    label='Doppelgitter grob'
-)
+plt.plot(    f_GHz, SE_doppel_grob,    color='green',    linestyle='-',    linewidth=2,    label='Doppelgitter grob')
 
 plt.xlabel('Frequenz (GHz)', fontsize=12)
 plt.ylabel('Schirmdämpfung SE (dB)', fontsize=12)
-
-plt.title(
-    'Vergleich der Schirmdämpfung verschiedener Gitterkonfigurationen',
-    fontsize=14
-)
-
+plt.title(    'Vergleich der Schirmdämpfung verschiedener Gitterkonfigurationen',    fontsize=14)
 plt.xlim(1.5, 4.5)
 plt.grid(True, which='both', linestyle=':', alpha=0.7)
 plt.legend(fontsize=10, loc='best')
