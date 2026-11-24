@@ -37,7 +37,7 @@ def einzelgitter1(w, d):
     wEff = w - 0.95 * d
 
     # Gl. (4): Flaecheninduktivitaet
-    Ls = mu0 * wEff / (2 * np.pi) * (-np.log(1/(1 - np.exp(-np.pi * d / wEff))))
+    Ls = mu0 * wEff / (2 * np.pi) * (np.log(1/(1 - np.exp(-np.pi * d / wEff))))
 
     # Gl. (2a): normierte Impedanz  z = j * omega * Ls / eta0
     omega = 2 * np.pi * f_GHz*1e9
@@ -170,25 +170,25 @@ SE_doppel_grob1 = doppelgitter1(w_grob, d_grob, w_grob, d_grob, abstand)
 
 plt.figure(figsize=(12, 7))
 
-# # Doppelgitter fein
-# plt.plot( f_GHz, SE_doppel_fein,   color='blue',    linestyle='-',    linewidth=2,    label='Doppelgitter fein')
-# # Einzelgitter fein
-# plt.plot(    f_GHz, SE_fein,    color='red',    linestyle='--',    linewidth=2,    label='Einzelgitter fein')
-# # Einzelgitter punktverschweißt
-# plt.plot(    f_GHz, SE_punkt,    color='gold',    linestyle='--',    linewidth=2,    label='Einzelgitter punktverschweißt')
-# # Einzelgitter grob
-# plt.plot(    f_GHz, SE_grob,    color='purple',    linestyle='--',    linewidth=2,    label='Einzelgitter grob')
-# # Doppelgitter grob
-# plt.plot(    f_GHz, SE_doppel_grob,    color='green',    linestyle='-',    linewidth=2,    label='Doppelgitter grob')
+# Doppelgitter fein
+plt.plot( f_GHz, SE_doppel_fein,   color='blue',    linestyle='--',    linewidth=2,    label='Doppelgitter fein')
+# Einzelgitter fein
+plt.plot(    f_GHz, SE_fein,    color='red',    linestyle='--',    linewidth=2,    label='Einzelgitter fein')
+# Einzelgitter punktverschweißt
+plt.plot(    f_GHz, SE_punkt,    color='gold',    linestyle='--',    linewidth=2,    label='Einzelgitter punktverschweißt')
+# Einzelgitter grob
+plt.plot(    f_GHz, SE_grob,    color='purple',    linestyle='--',    linewidth=2,    label='Einzelgitter grob')
+# Doppelgitter grob
+plt.plot(    f_GHz, SE_doppel_grob,    color='green',    linestyle='--',    linewidth=2,    label='Doppelgitter grob')
 
 # Doppelgitter fein
 plt.plot( f_GHz, SE_doppel_fein1,   color='blue',    linestyle='-',    linewidth=2,    label='Doppelgitter fein 1')
 # Einzelgitter fein
-plt.plot(    f_GHz, SE_fein1,    color='red',    linestyle='--',    linewidth=2,    label='Einzelgitter fein 1')
+plt.plot(    f_GHz, SE_fein1,    color='red',    linestyle='-',    linewidth=2,    label='Einzelgitter fein 1')
 # Einzelgitter punktverschweißt
-plt.plot(    f_GHz, SE_punkt1,    color='gold',    linestyle='--',    linewidth=2,    label='Einzelgitter punktverschweißt 1')
+plt.plot(    f_GHz, SE_punkt1,    color='gold',    linestyle='-',    linewidth=2,    label='Einzelgitter punktverschweißt 1')
 # Einzelgitter grob
-plt.plot(    f_GHz, SE_grob1,    color='purple',    linestyle='--',    linewidth=2,    label='Einzelgitter grob 1')
+plt.plot(    f_GHz, SE_grob1,    color='purple',    linestyle='-',    linewidth=2,    label='Einzelgitter grob 1')
 # Doppelgitter grob
 plt.plot(    f_GHz, SE_doppel_grob1,    color='green',    linestyle='-',    linewidth=2,    label='Doppelgitter grob 1')
 
