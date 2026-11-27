@@ -8,7 +8,8 @@ c0 = 299792458  # m/s
 
 # Berechnung der Wellenlänge in mm
 # f_GHz kann ein einzelner Wert oder ein NumPy-Array sein
-f_GHz = np.linspace(0.01, 16, 2000)
+f_GHz = np.linspace(0.001, 20, 20000)
+lambda_m = c0 / (f_GHz * 1e9)
 lambda_mm = c0 / (f_GHz * 1e9) * 1e3
 omega = 2*np.pi*f_GHz*1e9
 mu0 = 4*np.pi*10**-7 # magnetische Feldkonstante
@@ -67,6 +68,50 @@ def doppelgitter(w1, d1, w2, d2, abstand):
 
     return SE
 
+
+def einzelgitter_gonschorek(w, d):
+
+    h = w*1e-3 # in m
+    R = (d/2)*1e-3 # in m
+    kappa = 10 * 10**6 # Leitfaehigkeit
+    abstand = 1
+
+    SE = np.zeros(len(lambda_m))
+
+    for i in range(len(lambda_m)):
+        if np.any(h < lambda_m[i]/100):
+
+            t_aqw = (2*np.pi*(R**2))/h
+            R_S = 1/(kappa*t_aqw)
+            SE[i] = 20*np.log((188.6*2*np.pi*abstand)/(R_S * lambda_m[i]))
+
+        elif np.any( h > lambda_m[i]/2):
+
+            SE[i] = 0
+
+        else:
+            f = (c0/lambda_m[i]) /1e9
+            print("Frequenz in GHz: ", f)
+            SE[i] = 20 * np.log((lambda_m[i] / 2) / h)
+
+    return SE
+
+
+
+d_test = 1
+w_test = 50
+SE_buch = einzelgitter_gonschorek(w_test, d_test)
+
+plt.plot( f_GHz, SE_buch,   color='green',    linestyle='-',    linewidth=2,    label='Vergleich mit Buch')
+
+plt.xlabel('Frequenz (GHz)', fontsize=12)
+plt.ylabel('Schirmdämpfung SE (dB)', fontsize=12)
+plt.title(    'Vergleich mit Buch',    fontsize=14)
+plt.xlim(min(f_GHz), max(f_GHz))
+plt.grid(True, which='both', linestyle=':', alpha=0.7)
+plt.legend(fontsize=10, loc='best')
+plt.tight_layout()
+plt.show()
 
 
 
@@ -136,7 +181,7 @@ plt.plot(    f_GHz, SE_doppel_grob,    color='green',    linestyle='-',    linew
 plt.xlabel('Frequenz (GHz)', fontsize=12)
 plt.ylabel('Schirmdämpfung SE (dB)', fontsize=12)
 plt.title(    'Vergleich der Schirmdämpfung verschiedener Gitterkonfigurationen',    fontsize=14)
-plt.xlim(1.5, 4.5)
+plt.xlim(min(f_GHz), max(f_GHz))
 plt.grid(True, which='both', linestyle=':', alpha=0.7)
 plt.legend(fontsize=10, loc='best')
 plt.tight_layout()
@@ -166,7 +211,7 @@ plt.plot( f_GHz, SE_3,   color='green',    linestyle='-',    linewidth=2,    lab
 plt.xlabel('Frequenz (GHz)', fontsize=12)
 plt.ylabel('Schirmdämpfung SE (dB)', fontsize=12)
 plt.title(    'Vergleich mit Paper',    fontsize=14)
-plt.xlim(0.01, 16)
+plt.xlim(min(f_GHz), max(f_GHz))
 plt.grid(True, which='both', linestyle=':', alpha=0.7)
 plt.legend(fontsize=10, loc='best')
 plt.tight_layout()
@@ -243,6 +288,7 @@ ax.set_title(f"SE über Frequenz (d = {d_ref} mm, w = {w_ref} konstant)")
 ax.grid(True, alpha=0.3)
 ax.legend()
 plt.show()
+
 
 # --- Plot 2: d variiert, w konstant ---
 fig, ax = plt.subplots(figsize=(8, 5))
