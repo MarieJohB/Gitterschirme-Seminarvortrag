@@ -8,7 +8,8 @@ c0 = 299792458  # m/s
 
 # Berechnung der Wellenlänge in mm
 # f_GHz kann ein einzelner Wert oder ein NumPy-Array sein
-f_GHz = np.linspace(0.01, 16, 2000)
+f_GHz = np.linspace(0.001, 20, 20000)
+lambda_m = c0 / (f_GHz * 1e9)
 lambda_mm = c0 / (f_GHz * 1e9) * 1e3
 omega = 2*np.pi*f_GHz*1e9
 mu0 = 4*np.pi*10**-7 # magnetische Feldkonstante
@@ -16,19 +17,6 @@ eta0 = 120*np.pi # Freifeldwellenwiderstand
 
 
 def einzelgitter(w, d):
-
-    wEff = w - 0.95 * d
-    gitterfaktor = -np.log(-np.expm1(-np.pi * d / wEff))
-    z = 1j * (wEff / lambda_mm) * gitterfaktor
-    T = 2 * z / (1 + 2 * z)
-    SE = -20 * np.log10(np.abs(T))
-    gamma = (1 - z) / (1 + z)
-
-
-    return SE, gamma
-
-
-def einzelgitter1(w, d):
 
     w = np.asarray(w) * 1e-3
     d = np.asarray(d) * 1e-3
@@ -75,35 +63,55 @@ def doppelgitter(w1, d1, w2, d2, abstand):
     SE2, gamma2 = einzelgitter(w2, d2)
 
     phase = 4 * np.pi * abstand / lambda_mm
-    M = 20 * np.log10(np.abs(1 - gamma1 * gamma2 * np.exp(-1j * phase)))  # Gl. (13)
-    SE = SE1 + SE2 + M  # Gl. (12)
+    M = 20 * np.log10(np.abs(1 - gamma1 * gamma2 * np.exp(-1j * phase)))
+    SE = SE1 + SE2 + M
 
     return SE
 
 
-def doppelgitter1(w1, d1, w2, d2, abstand):
-    """
-    Berechnet die Schirmdaempfung eines Doppelgitters.
+def einzelgitter_gonschorek(w, d):
 
-    Parameter:
-        w1, d1      : Maschenweite und Drahtdurchmesser Gitter 1 [mm]
-        w2, d2      : Maschenweite und Drahtdurchmesser Gitter 2 [mm]
-        abstand     : Abstand zwischen den Gittern [mm]
-        lambda_mm   : Wellenlaenge in mm
+    h = w*1e-3 # in m
+    R = (d/2)*1e-3 # in m
+    kappa = 10 * 10**6 # Leitfaehigkeit
+    abstand = 1
 
-    Rueckgabe:
-        SE          : Gesamte Schirmdaempfung in dB
-    """
-    # Gitter 1 und Gitter 2 berechnen
-    SE1, gamma1 = einzelgitter1(w1, d1)
-    SE2, gamma2 = einzelgitter1(w2, d2)
+    SE = np.zeros(len(lambda_m))
 
-    phase = 4 * np.pi * abstand / lambda_mm
-    M = 20 * np.log10(np.abs(1 - gamma1 * gamma2 * np.exp(-1j * phase)))  # Gl. (13)
-    SE = SE1 + SE2 + M  # Gl. (12)
+    for i in range(len(lambda_m)):
+        if np.any(h < lambda_m[i]/100):
+
+            t_aqw = (2*np.pi*(R**2))/h
+            R_S = 1/(kappa*t_aqw)
+            SE[i] = 20*np.log((188.6*2*np.pi*abstand)/(R_S * lambda_m[i]))
+
+        elif np.any( h > lambda_m[i]/2):
+
+            SE[i] = 0
+
+        else:
+            f = (c0/lambda_m[i]) /1e9
+            print("Frequenz in GHz: ", f)
+            SE[i] = 20 * np.log((lambda_m[i] / 2) / h)
 
     return SE
 
+
+
+d_test = 1
+w_test = 50
+SE_buch = einzelgitter_gonschorek(w_test, d_test)
+
+plt.plot( f_GHz, SE_buch,   color='green',    linestyle='-',    linewidth=2,    label='Vergleich mit Buch')
+
+plt.xlabel('Frequenz (GHz)', fontsize=12)
+plt.ylabel('Schirmdämpfung SE (dB)', fontsize=12)
+plt.title(    'Vergleich mit Buch',    fontsize=14)
+plt.xlim(min(f_GHz), max(f_GHz))
+plt.grid(True, which='both', linestyle=':', alpha=0.7)
+plt.legend(fontsize=10, loc='best')
+plt.tight_layout()
+plt.show()
 
 
 
@@ -152,18 +160,6 @@ SE_doppel_fein = doppelgitter(w_fein, d_fein, w_fein, d_fein,abstand)
 # Doppelgitter grob (2 identische Gitter)
 SE_doppel_grob = doppelgitter(w_grob, d_grob, w_grob, d_grob, abstand)
 
-# Einzelgitter fein
-SE_fein1, gamma_fein1 = einzelgitter1(w_fein, d_fein)
-# Einzelgitter grob
-SE_grob1, gamma_grob1 = einzelgitter1(w_grob, d_grob)
-# Einzelgitter punktverschweißt
-SE_punkt1, gamma_punkt1 = einzelgitter1(w_punkt, d_punkt)
-# Doppelgitter fein (2 identische Gitter)
-SE_doppel_fein1 = doppelgitter1(w_fein, d_fein, w_fein, d_fein,abstand)
-# Doppelgitter grob (2 identische Gitter)
-SE_doppel_grob1 = doppelgitter1(w_grob, d_grob, w_grob, d_grob, abstand)
-
-
 ###################
 # Plots erstellen #
 ###################
@@ -171,7 +167,7 @@ SE_doppel_grob1 = doppelgitter1(w_grob, d_grob, w_grob, d_grob, abstand)
 plt.figure(figsize=(12, 7))
 
 # Doppelgitter fein
-plt.plot( f_GHz, SE_doppel_fein,   color='blue',    linestyle='--',    linewidth=2,    label='Doppelgitter fein')
+plt.plot( f_GHz, SE_doppel_fein,   color='blue',    linestyle='-',    linewidth=2,    label='Doppelgitter fein')
 # Einzelgitter fein
 plt.plot(    f_GHz, SE_fein,    color='red',    linestyle='--',    linewidth=2,    label='Einzelgitter fein')
 # Einzelgitter punktverschweißt
@@ -179,24 +175,13 @@ plt.plot(    f_GHz, SE_punkt,    color='gold',    linestyle='--',    linewidth=2
 # Einzelgitter grob
 plt.plot(    f_GHz, SE_grob,    color='purple',    linestyle='--',    linewidth=2,    label='Einzelgitter grob')
 # Doppelgitter grob
-plt.plot(    f_GHz, SE_doppel_grob,    color='green',    linestyle='--',    linewidth=2,    label='Doppelgitter grob')
-
-# Doppelgitter fein
-plt.plot( f_GHz, SE_doppel_fein1,   color='blue',    linestyle='-',    linewidth=2,    label='Doppelgitter fein 1')
-# Einzelgitter fein
-plt.plot(    f_GHz, SE_fein1,    color='red',    linestyle='-',    linewidth=2,    label='Einzelgitter fein 1')
-# Einzelgitter punktverschweißt
-plt.plot(    f_GHz, SE_punkt1,    color='gold',    linestyle='-',    linewidth=2,    label='Einzelgitter punktverschweißt 1')
-# Einzelgitter grob
-plt.plot(    f_GHz, SE_grob1,    color='purple',    linestyle='-',    linewidth=2,    label='Einzelgitter grob 1')
-# Doppelgitter grob
-plt.plot(    f_GHz, SE_doppel_grob1,    color='green',    linestyle='-',    linewidth=2,    label='Doppelgitter grob 1')
+plt.plot(    f_GHz, SE_doppel_grob,    color='green',    linestyle='-',    linewidth=2,    label='Doppelgitter grob')
 
 
 plt.xlabel('Frequenz (GHz)', fontsize=12)
 plt.ylabel('Schirmdämpfung SE (dB)', fontsize=12)
 plt.title(    'Vergleich der Schirmdämpfung verschiedener Gitterkonfigurationen',    fontsize=14)
-plt.xlim(1.5, 4.5)
+plt.xlim(min(f_GHz), max(f_GHz))
 plt.grid(True, which='both', linestyle=':', alpha=0.7)
 plt.legend(fontsize=10, loc='best')
 plt.tight_layout()
@@ -212,13 +197,13 @@ plt.figure(figsize=(12, 7))
 
 # Doppelgitter 1
 
-SE_1 = doppelgitter1(1, 1*0.2, 1, 1*0.2, 5)
+SE_1 = doppelgitter(1, 1*0.2, 1, 1*0.2, 5)
 plt.plot( f_GHz, SE_1,   color='blue',    linestyle='-',    linewidth=2,    label='Doppelgitter d/w = 0.2')
 
-SE_2 = doppelgitter1(1, 1*0.1, 1, 1*0.2, 5)
+SE_2 = doppelgitter(1, 1*0.1, 1, 1*0.2, 5)
 plt.plot( f_GHz, SE_2,   color='red',    linestyle='-',    linewidth=2,    label='Doppelgitter d/w = 0.1 and d/w = 0.2')
 
-SE_3 = doppelgitter1(1, 1*0.1, 1, 1*0.1, 5)
+SE_3 = doppelgitter(1, 1*0.1, 1, 1*0.1, 5)
 plt.plot( f_GHz, SE_3,   color='green',    linestyle='-',    linewidth=2,    label='Doppelgitter d/w = 0.1')
 
 
@@ -226,7 +211,7 @@ plt.plot( f_GHz, SE_3,   color='green',    linestyle='-',    linewidth=2,    lab
 plt.xlabel('Frequenz (GHz)', fontsize=12)
 plt.ylabel('Schirmdämpfung SE (dB)', fontsize=12)
 plt.title(    'Vergleich mit Paper',    fontsize=14)
-plt.xlim(0.01, 16)
+plt.xlim(min(f_GHz), max(f_GHz))
 plt.grid(True, which='both', linestyle=':', alpha=0.7)
 plt.legend(fontsize=10, loc='best')
 plt.tight_layout()
@@ -234,6 +219,9 @@ plt.show()
 
 
 
+#################################
+# Parameter Studie Einzelgitter #
+#################################
 
 # --- Konstante Referenzwerte ----------------------------------
 w_ref = 5.0      # konstante Maschenweite, wenn d variiert wird [mm]
@@ -269,4 +257,79 @@ ax.grid(True, alpha=0.3)
 ax.legend()
 plt.show()
 
+
+
+
+
+#################################
+# Parameter Studie Einzelgitter #
+#################################
+
+# --- Konstante Referenzwerte ----------------------------------
+w1_ref = 2.0      # konstante Maschenweite, wenn d variiert wird [mm]
+d1_ref = 0.5      # konstanter Drahtdurchmesser, wenn w variiert wird [mm]
+abstand_ref = 5
+
+# --- Varierende Bereiche (je 8 Werte) -------------------------
+w_list = np.linspace(1.0, 10.0, 10)
+d_list = np.linspace(0.1, 1.0, 10)
+abstand_list = np.linspace(2, 20, 10)
+scale_list = np.linspace(0.1, 1, 10)
+
+# --- Plot 1: w und d konstant, abstand variiert ---
+fig, ax = plt.subplots(figsize=(8, 5))
+for abstand in abstand_list:
+    SE_vals = doppelgitter(w_ref, d_ref, w_ref, d_ref, abstand)
+    ax.plot(f_GHz, np.asarray(SE_vals), label=f"abstand = {abstand:.1f} mm")
+
+ax.set_xlabel("Frequenz f [GHz]")
+ax.set_ylabel("Dämpfung SE")
+ax.set_title(f"SE über Frequenz (d = {d_ref} mm, w = {w_ref} konstant)")
+ax.grid(True, alpha=0.3)
+ax.legend()
+plt.show()
+
+
+# --- Plot 2: d variiert, w konstant ---
+fig, ax = plt.subplots(figsize=(8, 5))
+for d in d_list:
+    SE_vals = doppelgitter(w_ref, d, w_ref, d, abstand_ref)
+    ax.plot(f_GHz, np.asarray(SE_vals), label=f"d = {d:.2f} mm")
+
+ax.set_xlabel("Frequenz f [GHz]")
+ax.set_ylabel("Dämpfung SE")
+ax.set_title(f"SE über Frequenz (abstand = {abstand_ref} mm, w = {w_ref} konstant)")
+ax.grid(True, alpha=0.3)
+ax.legend()
+plt.show()
+
+
+# --- Plot 3: w variiert, d konstant ---
+fig, ax = plt.subplots(figsize=(8, 5))
+for w in w_list:
+    SE_vals = doppelgitter(w, d_ref, w, d_ref, abstand)
+    ax.plot(f_GHz, np.asarray(SE_vals), label=f"w = {w:.2f} mm")
+
+ax.set_xlabel("Frequenz f [GHz]")
+ax.set_ylabel("Dämpfung SE")
+ax.set_title(f"SE über Frequenz (abstand = {abstand_ref} mm, d = {d_ref} konstant)")
+ax.grid(True, alpha=0.3)
+ax.legend()
+plt.show()
+
+
+# --- Plot 4: w und d variiert, abstand konstant ---
+fig, ax = plt.subplots(figsize=(8, 5))
+for scale in scale_list:
+    SE_vals = doppelgitter(w_ref, d_ref, scale*w_ref, scale*d_ref, abstand_ref)
+    ax.plot(f_GHz, np.asarray(SE_vals), label=f"scale = {scale:.2f}")
+    # SE_vals = doppelgitter(scale * w_ref, scale * d_ref, w_ref, d_ref, abstand_ref)
+    # ax.plot(f_GHz, np.asarray(SE_vals), label=f"scale = {scale:.2f} x")
+
+ax.set_xlabel("Frequenz f [GHz]")
+ax.set_ylabel("Dämpfung SE")
+ax.set_title(f"SE über Frequenz (abstand = {abstand_ref} mm, d = {d_ref}, w = {w_ref} mit Skalierung)")
+ax.grid(True, alpha=0.3)
+ax.legend()
+plt.show()
 
