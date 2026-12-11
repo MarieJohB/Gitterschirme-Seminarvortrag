@@ -42,18 +42,18 @@ import numpy as np
 import matplotlib.pyplot as plt
 
 # ------------------------- user parameters -------------------------
-F_MIN_GHZ   = 1.0          # start frequency [GHz]
-F_MAX_GHZ   = 5.0          # end frequency [GHz]
-N_POINTS    = 500          # number of frequency samples
+F_MIN_GHZ   = 0.5          # start frequency [GHz]
+F_MAX_GHZ   = 100.0          # end frequency [GHz]
+N_POINTS    = 15000          # number of frequency samples
 
-G_VALUES_MM = [3.18, 1.59, 1.25]   # transverse dimension g [mm]
-D_MM        = 6.35                 # honeycomb (waveguide) length d [mm]
+G_VALUES_MM = [6, 3.18, 1.59, 1.25]   # transverse dimension g [mm]
+D_MM        = 0.35                 # honeycomb (waveguide) length d [mm]
 PHI_DEG     = 90.0                 # angle of incidence [deg]
 
-MESH_SIDE_MM = 1000.0              # mesh size: 1 m x 1 m
+MESH_SIDE_MM = 10.0              # mesh size: 2 m x 2 m
 SE_FLOOR_DB  = 85.0                # low-frequency floor [dB] (paper Fig. 2b)
-APPLY_FLOOR  = True                # enable Eq. (4) correction
-SAVE_PLOT    = True                # save figure as PDF/PNG
+APPLY_FLOOR  = True               # enable Eq. (4) correction
+SAVE_PLOT    = False               # save figure as PDF/PNG
 
 
 # ------------------------- core equations --------------------------
@@ -124,7 +124,7 @@ def main():
               f"{se_chk[0]:9.1f} {se_chk[1]:9.1f} {se_chk[2]:9.1f}")
 
         label = (f"g = {g:.2f} mm  (N = {n_cells:,})")
-        ax.semilogx(f_mhz / 1e3, se, label=label)
+        ax.plot(f_mhz / 1e3, se, label=label) #ax.semilogx
 
     ax.set_xlabel("Frequency [GHz]")
     ax.set_ylabel("Shielding effectiveness [dB]")
@@ -133,12 +133,12 @@ def main():
                  f"phi = {PHI_DEG:.0f} deg")
     ax.grid(True, which="both", alpha=0.4)
     ax.legend()
-
     plt.tight_layout()
+
     if SAVE_PLOT:
-        plt.savefig("honeycomb_se.pdf", bbox_inches="tight")
         plt.savefig("honeycomb_se.png", bbox_inches="tight", dpi=150)
-        print("\nSaved: honeycomb_se.pdf / honeycomb_se.png")
+        print("\nSaved: honeycomb_se.png")
+
     plt.show()
 
 
