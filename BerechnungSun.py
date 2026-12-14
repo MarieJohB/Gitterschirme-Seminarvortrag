@@ -1,0 +1,429 @@
+
+import numpy as np
+import matplotlib.pyplot as plt
+import scipy.constants as const
+from scipy.signal import find_peaks
+
+# Lichtgeschwindigkeit
+c0 = 299792458  # m/s
+
+# Berechnung der Wellenlänge in mm
+# f_GHz kann ein einzelner Wert oder ein NumPy-Array sein
+f_GHz = np.linspace(0.001, 30, 20000)
+#f_GHz = np.linspace(1.5, 4.5, 20000)
+lambda_m = c0 / (f_GHz * 1e9)
+lambda_mm = c0 / (f_GHz * 1e9) * 1e3
+omega = 2*np.pi*f_GHz*1e9
+mu0 = 4*np.pi*10**-7 # magnetische Feldkonstante
+eta0 = 120*np.pi # Freifeldwellenwiderstand
+
+
+def einzelgitter(w, d):
+
+    w = np.asarray(w) * 1e-3
+    d = np.asarray(d) * 1e-3
+
+    # Gl. (5): effektive Gitterweite
+    wEff = w - 0.95 * d
+
+    # Gl. (4): Flaecheninduktivitaet
+    Ls = mu0 * wEff / (2 * np.pi) * (np.log(1/(1 - np.exp(-np.pi * d / wEff))))
+
+    # Gl. (2a): normierte Impedanz  z = j * omega * Ls / eta0
+    omega = 2 * np.pi * f_GHz*1e9
+    z = 1j * omega * Ls / eta0
+
+    # Gl. (1): Transmission (senkrechter Einfall)
+    T = 2 * z / (1 + 2 * z)
+
+    # Gl. (3): Schirmdaempfung
+    SE = -20 * np.log10(np.abs(T))
+
+    # Gl. (13): Impedanzfaktor
+    gamma = (1 - z) / (1 + z)
+
+    return SE, gamma
+
+
+
+
+def doppelgitter(w1, d1, w2, d2, abstand):
+    """
+    Berechnet die Schirmdaempfung eines Doppelgitters.
+
+    Parameter:
+        w1, d1      : Maschenweite und Drahtdurchmesser Gitter 1 [mm]
+        w2, d2      : Maschenweite und Drahtdurchmesser Gitter 2 [mm]
+        abstand     : Abstand zwischen den Gittern [mm]
+        lambda_mm   : Wellenlaenge in mm
+
+    Rueckgabe:
+        SE          : Gesamte Schirmdaempfung in dB
+    """
+    # Gitter 1 und Gitter 2 berechnen
+    SE1, gamma1 = einzelgitter(w1, d1)
+    SE2, gamma2 = einzelgitter(w2, d2)
+
+    phase = 4 * np.pi * abstand / lambda_mm
+    M = 20 * np.log10(np.abs(1 - gamma1 * gamma2 * np.exp(-1j * phase)))
+    SE = SE1 + SE2 + M
+
+    return SE
+
+
+def einzelgitter_gonschorek(w, d):
+
+    h = w*1e-3 # in m
+    R = (d/2)*1e-3 # in m
+    kappa = 10 * 10**6 # Leitfaehigkeit
+    abstand = 1
+
+    SE = np.zeros(len(lambda_m))
+
+    for i in range(len(lambda_m)):
+        if np.any(h < lambda_m[i]/100):
+
+            t_aqw = (2*np.pi*(R**2))/h
+            R_S = 1/(kappa*t_aqw)
+            SE[i] = 20*np.log((188.6*2*np.pi*abstand)/(R_S * lambda_m[i]))
+
+        elif np.any( h > lambda_m[i]/2):
+
+            SE[i] = 0
+
+        else:
+            f = (c0/lambda_m[i]) /1e9
+            print("Frequenz in GHz: ", f)
+            SE[i] = 20 * np.log((lambda_m[i] / 2) / h)
+
+    return SE
+
+
+def main():
+    d_test = 1
+    w_test = 50
+    SE_buch = einzelgitter_gonschorek(w_test, d_test)
+
+    plt.semilogx( f_GHz, SE_buch,   color='green',    linestyle='-',    linewidth=2,    label='Vergleich mit Buch')
+
+    plt.xlabel('Frequenz (GHz)', fontsize=16)
+    plt.ylabel('Schirmdämpfung SE (dB)', fontsize=16)
+    plt.title(    'Vergleich mit Buch',    fontsize=18)
+    plt.xlim(min(f_GHz), max(f_GHz))
+    plt.grid(True, which='both', linestyle=':', alpha=0.7)
+    plt.legend(fontsize=14, loc='best')
+    plt.tick_params(axis='x', labelsize=14)
+    plt.tick_params(axis='y', labelsize=14)
+    plt.tight_layout()
+    plt.show()
+
+
+    # ###################
+    #  Gitterparameter  #
+    # ###################
+
+    # Gitter fein
+    w = 1.29       # Maschenweite in mm
+    d = 0.3        # Drahtdurchmesser in mm
+
+    # Abstand zwischen den Gittern bei Doppelgitter
+    l= 5.0       # in mm
+
+
+
+    # #########################
+    #  Vergleich zur Messsung #
+    # #########################
+
+    # Gitter fein
+    w_fein = 1.29       # Maschenweite in mm
+    d_fein = 0.3        # Drahtdurchmesser in mm
+
+    # Gitter grob (Problemsieb)
+    w_grob = 2.0        # Maschenweite in mm
+    d_grob = 0.5        # Drahtdurchmesser in mm
+
+    # Punktverschweißtes Gitter
+    w_punkt = 6.0       # Maschenweite in mm
+    d_punkt = 0.5       # Drahtdurchmesser in mm
+
+    # Abstand zwischen den Gittern
+    abstand = 5.0       # 0,5 cm = 5 mm
+
+
+    # Einzelgitter fein
+    SE_fein, gamma_fein = einzelgitter(w_fein, d_fein)
+    # Einzelgitter grob
+    SE_grob, gamma_grob = einzelgitter(w_grob, d_grob)
+    # Einzelgitter punktverschweißt
+    SE_punkt, gamma_punkt = einzelgitter(w_punkt, d_punkt)
+    # Doppelgitter fein (2 identische Gitter)
+    SE_doppel_fein = doppelgitter(w_fein, d_fein, w_fein, d_fein,abstand)
+    # Doppelgitter grob (2 identische Gitter)
+    SE_doppel_grob = doppelgitter(w_grob, d_grob, w_grob, d_grob, abstand)
+
+    ###################
+    # Plots erstellen #
+    ###################
+
+    plt.figure(figsize=(12, 7))
+
+    # Einzelgitter fein
+    plt.plot(    f_GHz, SE_fein,    color='red',    linestyle='--',    linewidth=2,    label='Einzelgitter fein')
+    # Doppelgitter fein
+    plt.plot( f_GHz, SE_doppel_fein,   color='blue',    linestyle='-',    linewidth=2,    label='Doppelgitter fein')
+    # Einzelgitter punktverschweißt
+    plt.plot(    f_GHz, SE_punkt,    color='gold',    linestyle='--',    linewidth=2,    label='Einzelgitter punktverschweißt')
+    # Einzelgitter grob
+    plt.plot(    f_GHz, SE_grob,    color='purple',    linestyle='--',    linewidth=2,    label='Einzelgitter grob')
+    # Doppelgitter grob
+    plt.plot(    f_GHz, SE_doppel_grob,    color='green',    linestyle='-',    linewidth=2,    label='Doppelgitter grob')
+
+
+    plt.xlabel('Frequenz (GHz)', fontsize=16)
+    plt.ylabel('Schirmdämpfung SE (dB)', fontsize=16)
+    plt.title(    'Vergleich der Schirmdämpfung verschiedener Gitterkonfigurationen',    fontsize=18)
+    plt.xlim(min(f_GHz), max(f_GHz))
+    plt.ylim(0, 120)
+    plt.grid(True, which='both', linestyle=':', alpha=0.7)
+    plt.legend(fontsize=16, loc='best')
+    plt.tick_params(axis='x', labelsize=14)
+    plt.tick_params(axis='y', labelsize=14)
+    plt.tight_layout()
+    plt.show()
+
+
+
+    ###############
+    # TEST
+    ##############
+
+    plt.figure(figsize=(12, 7))
+
+    # Doppelgitter 1
+
+    SE_1 = doppelgitter(1, 1*0.2, 1, 1*0.2, 5)
+    plt.semilogx( f_GHz, SE_1,   color='blue',    linestyle='-',    linewidth=2,    label='Doppelgitter d/w = 0.2')
+
+    SE_2 = doppelgitter(1, 1*0.1, 1, 1*0.2, 5)
+    plt.semilogx( f_GHz, SE_2,   color='red',    linestyle='-',    linewidth=2,    label='Doppelgitter d/w = 0.1 and d/w = 0.2')
+
+    SE_3 = doppelgitter(1, 1*0.1, 1, 1*0.1, 5)
+    plt.semilogx( f_GHz, SE_3,   color='green',    linestyle='-',    linewidth=2,    label='Doppelgitter d/w = 0.1')
+
+
+
+    plt.xlabel('Frequenz (GHz)', fontsize=16)
+    plt.ylabel('Schirmdämpfung SE (dB)', fontsize=16)
+    plt.title(    'Vergleich mit Paper',    fontsize=16)
+    plt.xlim(min(f_GHz), max(f_GHz))
+    plt.grid(True, which='both', linestyle=':', alpha=0.7)
+    plt.legend(fontsize=16, loc='best')
+    plt.tight_layout()
+    plt.tick_params(axis='x', labelsize=14)
+    plt.tick_params(axis='y', labelsize=14)
+    plt.show()
+
+
+
+    #################################
+    # Parameter Studie Einzelgitter #
+    #################################
+
+    # --- Konstante Referenzwerte ----------------------------------
+    w_ref = 5.0      # konstante Maschenweite, wenn d variiert wird [mm]
+    d_ref = 0.5      # konstanter Drahtdurchmesser, wenn w variiert wird [mm]
+
+    # --- Varierende Bereiche (je 4 Werte) -------------------------
+    w_list = np.linspace(1.0, 10.0, 4)   # w von 1 bis 10 mm
+    d_list = np.linspace(0.1, 1.0, 4)    # d von 0.1 bis 1 mm
+
+    # --- Plot 1: w variiert, d konstant ---
+    fig, ax = plt.subplots(figsize=(8, 5))
+    for w in w_list:
+        SE_vals, _ = einzelgitter(w, d_ref)
+        ax.semilogx(f_GHz, np.asarray(SE_vals), label=f"w = {w:.1f} mm")
+
+    ax.set_xlabel("Frequenz f [GHz]", fontsize=16)
+    ax.set_ylabel("Dämpfung SE", fontsize=16)
+    ax.set_title(f"Einzelgitter, Variation Maschenweite (d = {d_ref} mm konstant)", fontsize=16)
+    ax.grid(True, alpha=0.3)
+    ax.legend(fontsize=16)
+    plt.tick_params(axis='x', labelsize=14)
+    plt.tick_params(axis='y', labelsize=14)
+    plt.show()
+
+    # --- Plot 2: d variiert, w konstant ---
+    fig, ax = plt.subplots(figsize=(8, 5))
+    for d in d_list:
+        SE_vals, _ = einzelgitter(w_ref, d)
+        ax.semilogx(f_GHz, np.asarray(SE_vals), label=f"d = {d:.2f} mm")
+
+    ax.set_xlabel("Frequenz f [GHz]", fontsize=16)
+    ax.set_ylabel("Dämpfung SE", fontsize=16)
+    ax.set_title(f"Einzelgitter, Variation Drahtdurchmesser (w = {w_ref} mm konstant)", fontsize=16)
+    ax.grid(True, alpha=0.3)
+    ax.legend(fontsize=16)
+    plt.tick_params(axis='x', labelsize=14)
+    plt.tick_params(axis='y', labelsize=14)
+    plt.show()
+
+
+
+
+
+    #################################
+    # Parameter Studie Doppelgitter #
+    #################################
+
+    # --- Konstante Referenzwerte ----------------------------------
+    w1_ref = 2.0      # konstante Maschenweite, wenn d variiert wird [mm]
+    d1_ref = 0.5      # konstanter Drahtdurchmesser, wenn w variiert wird [mm]
+    abstand_ref = 5
+
+    # --- Varierende Bereiche (je 4 Werte) -------------------------
+    w_list = np.linspace(1.0, 15.0, 4)
+    d_list = np.linspace(0.1, 1.5, 4)
+    abstand_list = np.linspace(2, 20, 4)
+    scale_list = np.linspace(0.1, 1, 4)
+
+    # --- Plot 1: w und d konstant, abstand variiert ---
+    # Marker nur beim letzten Graphen (abstand=20mm) anzeigen, da bei kleinen abständen Tiefpunkte nicht sichtbar
+    fig, ax = plt.subplots(figsize=(8, 5))
+    for abstand in abstand_list:
+        SE_vals = doppelgitter(w_ref, d_ref, w_ref, d_ref, abstand)
+        line = ax.semilogx(f_GHz, np.asarray(SE_vals), label=f"Abstand = {abstand:.1f} mm")
+        
+        # Tiefpunkte finden - nur für den letzten Graphen (abstand=20mm)
+        neg_SE = -np.asarray(SE_vals)
+        peaks, _ = find_peaks(neg_SE, prominence=5)
+        # Nur beim letzten Graphen (abstand_list[-1] = 20mm) Marker anzeigen
+        if len(peaks) > 0 and abstand == abstand_list[-1]:
+            # Alle Marker anzeigen, aber mit abwechselnder Position für bessere Lesbarkeit
+            display_peaks = peaks
+            for i, idx in enumerate(display_peaks):
+                y_offset = -20
+                x_offset = 0 if i % 2 == 0 else -10
+                ax.scatter(f_GHz[idx], SE_vals[idx], color=line[0].get_color(), zorder=5, s=50)
+                ax.annotate(f"{f_GHz[idx]:.2f}",
+                            xy=(f_GHz[idx], SE_vals[idx]),
+                            xytext=(x_offset, y_offset), textcoords='offset points',
+                            fontsize=13, color=line[0].get_color(),
+                            bbox=dict(boxstyle='round,pad=0.2', facecolor='white', alpha=0.7))
+
+    ax.set_xlabel("Frequenz f [GHz]", fontsize=16)
+    ax.set_ylabel("Dämpfung SE", fontsize=16)
+    ax.set_title(f"Doppelgitter, Variation Abstand (d = {d_ref} mm, w = {w_ref} mm)", fontsize=16)
+    ax.grid(True, alpha=0.3)
+    ax.legend(fontsize=16)
+    plt.tick_params(axis='x', labelsize=14)
+    plt.tick_params(axis='y', labelsize=14)
+    plt.show()
+
+
+    # --- Plot 2: d variiert, w konstant ---
+    fig, ax = plt.subplots(figsize=(8, 5))
+    for d in d_list:
+        SE_vals = doppelgitter(w_ref, d, w_ref, d, abstand_ref)
+        line = ax.semilogx(f_GHz, np.asarray(SE_vals), label=f"d = {d:.2f} mm")
+
+        # Tiefpunkte finden - alle Graphen, aber nur ersten und letzten Marker pro Graph
+        neg_SE = -np.asarray(SE_vals)
+        peaks, _ = find_peaks(neg_SE, prominence=5)
+        # Nur ersten und letzten Marker anzeigen, um Überlappung zu vermeiden
+        if len(peaks) > 0:
+            if len(peaks) > 2:
+                display_peaks = [peaks[0], peaks[-1]]
+            else:
+                display_peaks = peaks
+            for i, idx in enumerate(display_peaks):
+                y_offset = -17 if i % 2 == 0 else -27
+                x_offset = 0 if i % 2 == 0 else -10
+                ax.scatter(f_GHz[idx], SE_vals[idx], color=line[0].get_color(), zorder=5, s=50)
+                ax.annotate(f"{f_GHz[idx]:.2f}",
+                            xy=(f_GHz[idx], SE_vals[idx]),
+                            xytext=(x_offset, y_offset), textcoords='offset points',
+                            fontsize=13, color=line[0].get_color(),
+                            bbox=dict(boxstyle='round,pad=0.2', facecolor='white', alpha=0.7))
+
+    ax.set_xlabel("Frequenz f [GHz]", fontsize=16)
+    ax.set_ylabel("Dämpfung SE", fontsize=16)
+    ax.set_title(f"Doppelgitter Variation Drahtdurchmesser, (Abstand = {abstand_ref} mm, w = {w_ref} mm)", fontsize=16)
+    ax.grid(True, alpha=0.3)
+    ax.legend(fontsize=16)
+    plt.tick_params(axis='x', labelsize=14)
+    plt.tick_params(axis='y', labelsize=14)
+    plt.show()
+
+
+    # --- Plot 3: w variiert, d konstant ---
+    fig, ax = plt.subplots(figsize=(8, 5))
+    for w in w_list:
+        SE_vals = doppelgitter(w, d_ref, w, d_ref, abstand_ref)
+        line = ax.semilogx(f_GHz, np.asarray(SE_vals), label=f"w = {w:.2f} mm")
+
+        # Tiefpunkte finden - alle Graphen, aber nur ersten und letzten Marker pro Graph
+        neg_SE = -np.asarray(SE_vals)
+        peaks, _ = find_peaks(neg_SE, prominence=5)
+        # Nur ersten und letzten Marker anzeigen, um Überlappung zu vermeiden
+        if len(peaks) > 0:
+            if len(peaks) > 2:
+                display_peaks = [peaks[0], peaks[-1]]
+            else:
+                display_peaks = peaks
+            for i, idx in enumerate(display_peaks):
+                y_offset = -17 if i % 2 == 0 else -27
+                x_offset = 0 if i % 2 == 0 else -10
+                ax.scatter(f_GHz[idx], SE_vals[idx], color=line[0].get_color(), zorder=5, s=50)
+                ax.annotate(f"{f_GHz[idx]:.2f}",
+                            xy=(f_GHz[idx], SE_vals[idx]),
+                            xytext=(x_offset, y_offset), textcoords='offset points',
+                            fontsize=13, color=line[0].get_color(),
+                            bbox=dict(boxstyle='round,pad=0.2', facecolor='white', alpha=0.7))
+
+    ax.set_xlabel("Frequenz f [GHz]", fontsize=16)
+    ax.set_ylabel("Dämpfung SE", fontsize=16)
+    ax.set_title(f"Doppelgitter Variation Maschenweite (Abstand = {abstand_ref} mm, d = {d_ref} mm)", fontsize=16)
+    ax.grid(True, alpha=0.3)
+    ax.legend(fontsize=16)
+    plt.tick_params(axis='x', labelsize=14)
+    plt.tick_params(axis='y', labelsize=14)
+    plt.show()
+
+
+    # --- Plot 4: w und d variiert, abstand konstant ---
+    fig, ax = plt.subplots(figsize=(8, 5))
+    for scale in scale_list:
+        SE_vals = doppelgitter(w_ref, d_ref, scale*w_ref, scale*d_ref, abstand_ref)
+        line = ax.semilogx(f_GHz, np.asarray(SE_vals), label=f"scale = {scale:.2f}")
+        
+        # Tiefpunkte finden - alle Graphen, aber nur ersten und letzten Marker pro Graph
+        neg_SE = -np.asarray(SE_vals)
+        peaks, _ = find_peaks(neg_SE, prominence=5)
+        # Nur ersten und letzten Marker anzeigen, um Überlappung zu vermeiden
+        if len(peaks) > 0:
+            if len(peaks) > 2:
+                display_peaks = [peaks[0], peaks[-1]]
+            else:
+                display_peaks = peaks
+            for i, idx in enumerate(display_peaks):
+                y_offset = -17 if i % 2 == 0 else -27
+                x_offset = 0 if i % 2 == 0 else -10
+                ax.scatter(f_GHz[idx], SE_vals[idx], color=line[0].get_color(), zorder=5, s=50)
+                ax.annotate(f"{f_GHz[idx]:.2f}",
+                            xy=(f_GHz[idx], SE_vals[idx]),
+                            xytext=(x_offset, y_offset), textcoords='offset points',
+                            fontsize=13, color=line[0].get_color(),
+                            bbox=dict(boxstyle='round,pad=0.2', facecolor='white', alpha=0.7))
+
+    ax.set_xlabel("Frequenz f [GHz]", fontsize=16)
+    ax.set_ylabel("Dämpfung SE", fontsize=16)
+    ax.set_title(f"Doppelgitter Variation Skalierung des zweiten Gitters (Abstand = {abstand_ref} mm, d1 = {d_ref} mm, w1 = {w_ref} mm)", fontsize=16)
+    ax.grid(True, alpha=0.3)
+    ax.legend(fontsize=16)
+    plt.tick_params(axis='x', labelsize=14)
+    plt.tick_params(axis='y', labelsize=14)
+    plt.show()
+
+if __name__ == "__main__":
+    main()

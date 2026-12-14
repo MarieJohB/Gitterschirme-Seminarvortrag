@@ -73,6 +73,7 @@ import os
 import numpy as np
 import matplotlib.pyplot as plt
 from matplotlib.patches import Polygon
+from BerechnungSun import *
 
 # ---------------------------------------------------------------------------
 # Naturkonstanten
@@ -80,7 +81,8 @@ from matplotlib.patches import Polygon
 C0_M_S = 299_792_458.0            # Lichtgeschwindigkeit [m/s]
 C0_MM_S = C0_M_S * 1e3            # Lichtgeschwindigkeit [mm/s]
 
-FREQ_GHZ = np.linspace(0.1, 70.0, 3000)   # Paper: 0...70 GHz (Fig. 1-4)
+FREQ_GHZ = np.linspace(0.01, 30.0, 3000)   # Paper: 0...70 GHz (Fig. 1-4)
+#FREQ_GHZ = np.linspace(0.001, 20, 20000) # wie bei BerechnungSun.py
 
 # Referenzgeometrie des Papers (Fig. 1, Fig. 2, Fig. 3):
 #   d = 6.35 mm, phi = 90 Grad            (Bildunterschriften S. 21/22)
@@ -673,14 +675,31 @@ def plot_fig7():
     #fig.tight_layout()
     plt.show()
 
+def plot_fig8():
+
+    # Vergleich mit Rechteck-Berechnung
+
+    se_sun, gamma_sun = einzelgitter(1.29, 0.3)
+    fig, ax = plt.subplots(figsize=(7.8, 5.2))
+
+    se = se_single_cell("rectangle", 1.29, 0.3, FREQ_GHZ)
+    ax.plot(FREQ_GHZ, se, lw=1.5, label=f"nach Lee et al.")
+    ax.plot(FREQ_GHZ, se_sun, lw=1.5, label=f"nach Sun et al.")
+    ax.set_xlabel("Frequency [GHz]", fontsize=16)
+    ax.set_ylabel("SE [dB]", fontsize=14)
+    ax.set_title("Vergleich ", fontsize=16)
+    ax.grid(True, which="both", linestyle=":", alpha=0.6)
+    ax.legend(fontsize=14, loc="lower right")
+    # fig.tight_layout()
+    plt.show()
+
 
 # ===========================================================================
 # Hauptprogramm
 # ===========================================================================
 
 
-def main(save_dir="figures", show=True):
-    os.makedirs(save_dir, exist_ok=True)
+def main1():
 
     check_table1_vs_eq1()
 
@@ -720,9 +739,10 @@ def main(save_dir="figures", show=True):
     plot_fig5()
     plot_fig6()
     plot_fig7()
+    #plot_fig8()
 
     #plt.show()
 
 
 if __name__ == "__main__":
-    main()
+    main1()
