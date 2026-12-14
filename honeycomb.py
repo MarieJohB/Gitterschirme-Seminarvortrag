@@ -40,51 +40,57 @@ governed by g and d.
 
 import numpy as np
 import matplotlib.pyplot as plt
+from matplotlib.lines import lineStyles
 
 # ------------------------- user parameters -------------------------
-F_MIN_GHZ   = 0.5          # start frequency [GHz]
-F_MAX_GHZ   = 100.0          # end frequency [GHz]
+F_MIN_GHZ   = 0.1          # start frequency [GHz]
+F_MAX_GHZ   = 70          # end frequency [GHz]
 N_POINTS    = 15000          # number of frequency samples
 
-G_VALUES_MM = [6, 3.18, 1.59, 1.25]   # transverse dimension g [mm]
-D_MM        = 0.35                 # honeycomb (waveguide) length d [mm]
-PHI_DEG     = 90.0                 # angle of incidence [deg]
+G_VALUES_MM = [3.18, 1.59, 1.25, 1]                # transverse dimension g [mm]
+D_MM        = 6.35                  # honeycomb (waveguide) length d [mm]
+PHI_RAD     = np.pi/2                 # angle of incidence [rad]
 
-MESH_SIDE_MM = 10.0              # mesh size: 2 m x 2 m
-SE_FLOOR_DB  = 85.0                # low-frequency floor [dB] (paper Fig. 2b)
-APPLY_FLOOR  = True               # enable Eq. (4) correction
-SAVE_PLOT    = False               # save figure as PDF/PNG
+MESH_SIDE_MM = 2000.0              # mesh size in mm
+
 
 
 # ------------------------- core equations --------------------------
 def f_c_hex(g_mm):
     """Cutoff frequency of a hexagonal waveguide [MHz]. g in mm."""
-    return 17580.0 / g_mm
+    return 175800 / g_mm # 96659 for hex
 
 
 def se_unit_hex(g_mm, d_mm, f_mhz):
     """SE of one hexagonal cell [dB] (Table 1, Eq. 1)."""
-    fc = f_c_hex(g_mm)
-    x = (fc / f_mhz) ** 2
-    # above cutoff: sqrt(1 - x); below cutoff: evanescent sqrt(x - 1)
-    term = np.sqrt(np.abs(1.0 - x))
-    return 17.5 * (d_mm / g_mm) * term
+
+    term1 = 17.5*(d_mm/g_mm)*np.sqrt(1-((g_mm*f_mhz)/96659)**2)
+
+    return term1
 
 
-def se_array(g_mm, f_mhz, phi_deg):
+def se_array(g_mm, f_mhz, phi_rad):
     """SE of the infinite waveguide array [dB] (Eq. 2)."""
     k = 2.0 * np.pi * f_mhz / 3.0e8          # wavenumber [rad/mm]
-    arg = (2.0 * k * g_mm / np.pi) * np.cos(np.deg2rad(phi_deg))
-    return -20.0 * np.log10(arg)
+    arg = (2.0 * k * g_mm / np.pi) * np.cos(np.deg2rad(phi_rad))
+    term2 = -20.0 * np.log10(arg)
+    return term2
 
 
-def se_honeycomb(g_mm, d_mm, f_mhz, phi_deg=90.0,
-                 floor_db=None, apply_floor=True):
+def se_honeycomb(g_mm, d_mm, f_mhz, phi_rad=np.pi/2):
     """Total honeycomb SE [dB] (Eq. 3 + low-frequency correction)."""
-    se = se_unit_hex(g_mm, d_mm, f_mhz) + se_array(g_mm, f_mhz, phi_deg)
-    if apply_floor and floor_db is not None:
-        se = np.minimum(se, floor_db)
-    return se
+    R = 3.18/g_mm
+    f_c = f_c_hex(g_mm)
+
+    # corrected term Eq. 84)
+    se_corr = se_unit_hex(g_mm, d_mm, f_mhz) + se_array(g_mm, f_mhz, phi_rad) - 20 * np.log10(2 * R * g_mm / f_mhz)
+
+    # base term
+    se_base = se_unit_hex(g_mm, d_mm, f_mhz) + se_array(g_mm, f_mhz, phi_rad)
+
+    # condition when to use corrected term
+    cond = (f_c/f_mhz) > (5*R)
+    return np.where(cond, se_corr, se_base), se_base
 
 
 def honeycomb_count(g_mm, mesh_side_mm):
@@ -105,8 +111,7 @@ def main():
     f_mhz = np.linspace(F_MIN_GHZ * 1e3, F_MAX_GHZ * 1e3, N_POINTS)
 
     print(f"Mesh: {MESH_SIDE_MM/1000:.1f} m x {MESH_SIDE_MM/1000:.1f} m | "
-          f"d = {D_MM} mm | phi = {PHI_DEG} deg | "
-          f"floor = {SE_FLOOR_DB} dB (on: {APPLY_FLOOR})\n")
+          f"d = {D_MM} mm | phi = {PHI_RAD} rad | ")
     print(f"{'g [mm]':>8} {'fc [MHz]':>10} {'N cells':>9} "
           f"{'SE@1GHz':>9} {'SE@3GHz':>9} {'SE@5GHz':>9}")
 
@@ -114,30 +119,19 @@ def main():
 
     for g in G_VALUES_MM:
         n_cells, a_cell = honeycomb_count(g, MESH_SIDE_MM)
-        se = se_honeycomb(g, D_MM, f_mhz, PHI_DEG,
-                          floor_db=SE_FLOOR_DB, apply_floor=APPLY_FLOOR)
-
-        f_chk = np.array([1e3, 3e3, 5e3])
-        se_chk = se_honeycomb(g, D_MM, f_chk, PHI_DEG,
-                              floor_db=SE_FLOOR_DB, apply_floor=APPLY_FLOOR)
-        print(f"{g:8.2f} {f_c_hex(g):10.0f} {n_cells:9d} "
-              f"{se_chk[0]:9.1f} {se_chk[1]:9.1f} {se_chk[2]:9.1f}")
-
+        se_corr, se_base = se_honeycomb(g, D_MM, f_mhz, PHI_RAD)
         label = (f"g = {g:.2f} mm  (N = {n_cells:,})")
-        ax.plot(f_mhz / 1e3, se, label=label) #ax.semilogx
+        ax.plot(f_mhz / 1e3, se_corr, label=label)
+        ax.plot(f_mhz / 1e3, se_base, linestyle='--', label=label)
 
     ax.set_xlabel("Frequency [GHz]")
     ax.set_ylabel("Shielding effectiveness [dB]")
     ax.set_title(f"Honeycomb mesh {MESH_SIDE_MM/1000:.0f} m x "
                  f"{MESH_SIDE_MM/1000:.0f} m, d = {D_MM} mm, "
-                 f"phi = {PHI_DEG:.0f} deg")
+                 f"phi = {PHI_RAD:.0f} rad")
     ax.grid(True, which="both", alpha=0.4)
     ax.legend()
     plt.tight_layout()
-
-    if SAVE_PLOT:
-        plt.savefig("honeycomb_se.png", bbox_inches="tight", dpi=150)
-        print("\nSaved: honeycomb_se.png")
 
     plt.show()
 

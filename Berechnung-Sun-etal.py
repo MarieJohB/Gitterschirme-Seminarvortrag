@@ -9,6 +9,7 @@ c0 = 299792458  # m/s
 # Berechnung der Wellenlänge in mm
 # f_GHz kann ein einzelner Wert oder ein NumPy-Array sein
 f_GHz = np.linspace(0.001, 20, 20000)
+#f_GHz = np.linspace(1.5, 4.5, 20000)
 lambda_m = c0 / (f_GHz * 1e9)
 lambda_mm = c0 / (f_GHz * 1e9) * 1e3
 omega = 2*np.pi*f_GHz*1e9
@@ -102,7 +103,7 @@ d_test = 1
 w_test = 50
 SE_buch = einzelgitter_gonschorek(w_test, d_test)
 
-plt.plot( f_GHz, SE_buch,   color='green',    linestyle='-',    linewidth=2,    label='Vergleich mit Buch')
+plt.semilogx( f_GHz, SE_buch,   color='green',    linestyle='-',    linewidth=2,    label='Vergleich mit Buch')
 
 plt.xlabel('Frequenz (GHz)', fontsize=12)
 plt.ylabel('Schirmdämpfung SE (dB)', fontsize=12)
@@ -166,22 +167,23 @@ SE_doppel_grob = doppelgitter(w_grob, d_grob, w_grob, d_grob, abstand)
 
 plt.figure(figsize=(12, 7))
 
-# Doppelgitter fein
-plt.plot( f_GHz, SE_doppel_fein,   color='blue',    linestyle='-',    linewidth=2,    label='Doppelgitter fein')
 # Einzelgitter fein
-plt.plot(    f_GHz, SE_fein,    color='red',    linestyle='--',    linewidth=2,    label='Einzelgitter fein')
+plt.semilogx(    f_GHz, SE_fein,    color='red',    linestyle='--',    linewidth=2,    label='Einzelgitter fein')
+# Doppelgitter fein
+plt.semilogx( f_GHz, SE_doppel_fein,   color='blue',    linestyle='-',    linewidth=2,    label='Doppelgitter fein')
 # Einzelgitter punktverschweißt
-plt.plot(    f_GHz, SE_punkt,    color='gold',    linestyle='--',    linewidth=2,    label='Einzelgitter punktverschweißt')
+plt.semilogx(    f_GHz, SE_punkt,    color='gold',    linestyle='--',    linewidth=2,    label='Einzelgitter punktverschweißt')
 # Einzelgitter grob
-plt.plot(    f_GHz, SE_grob,    color='purple',    linestyle='--',    linewidth=2,    label='Einzelgitter grob')
+plt.semilogx(    f_GHz, SE_grob,    color='purple',    linestyle='--',    linewidth=2,    label='Einzelgitter grob')
 # Doppelgitter grob
-plt.plot(    f_GHz, SE_doppel_grob,    color='green',    linestyle='-',    linewidth=2,    label='Doppelgitter grob')
+plt.semilogx(    f_GHz, SE_doppel_grob,    color='green',    linestyle='-',    linewidth=2,    label='Doppelgitter grob')
 
 
 plt.xlabel('Frequenz (GHz)', fontsize=12)
 plt.ylabel('Schirmdämpfung SE (dB)', fontsize=12)
 plt.title(    'Vergleich der Schirmdämpfung verschiedener Gitterkonfigurationen',    fontsize=14)
 plt.xlim(min(f_GHz), max(f_GHz))
+#plt.ylim(0, 120)
 plt.grid(True, which='both', linestyle=':', alpha=0.7)
 plt.legend(fontsize=10, loc='best')
 plt.tight_layout()
@@ -198,13 +200,13 @@ plt.figure(figsize=(12, 7))
 # Doppelgitter 1
 
 SE_1 = doppelgitter(1, 1*0.2, 1, 1*0.2, 5)
-plt.plot( f_GHz, SE_1,   color='blue',    linestyle='-',    linewidth=2,    label='Doppelgitter d/w = 0.2')
+plt.semilogx( f_GHz, SE_1,   color='blue',    linestyle='-',    linewidth=2,    label='Doppelgitter d/w = 0.2')
 
 SE_2 = doppelgitter(1, 1*0.1, 1, 1*0.2, 5)
-plt.plot( f_GHz, SE_2,   color='red',    linestyle='-',    linewidth=2,    label='Doppelgitter d/w = 0.1 and d/w = 0.2')
+plt.semilogx( f_GHz, SE_2,   color='red',    linestyle='-',    linewidth=2,    label='Doppelgitter d/w = 0.1 and d/w = 0.2')
 
 SE_3 = doppelgitter(1, 1*0.1, 1, 1*0.1, 5)
-plt.plot( f_GHz, SE_3,   color='green',    linestyle='-',    linewidth=2,    label='Doppelgitter d/w = 0.1')
+plt.semilogx( f_GHz, SE_3,   color='green',    linestyle='-',    linewidth=2,    label='Doppelgitter d/w = 0.1')
 
 
 
@@ -227,19 +229,19 @@ plt.show()
 w_ref = 5.0      # konstante Maschenweite, wenn d variiert wird [mm]
 d_ref = 0.5      # konstanter Drahtdurchmesser, wenn w variiert wird [mm]
 
-# --- Varierende Bereiche (je 8 Werte) -------------------------
-w_list = np.linspace(1.0, 10.0, 10)   # w von 1 bis 10 mm, 8 Werte
-d_list = np.linspace(0.1, 1.0, 10)    # d von 0.1 bis 1 mm, 8 Werte
+# --- Varierende Bereiche (je 4 Werte) -------------------------
+w_list = np.linspace(1.0, 10.0, 4)   # w von 1 bis 10 mm
+d_list = np.linspace(0.1, 1.0, 4)    # d von 0.1 bis 1 mm
 
 # --- Plot 1: w variiert, d konstant ---
 fig, ax = plt.subplots(figsize=(8, 5))
 for w in w_list:
     SE_vals, _ = einzelgitter(w, d_ref)
-    ax.plot(f_GHz, np.asarray(SE_vals), label=f"w = {w:.1f} mm")
+    ax.semilogx(f_GHz, np.asarray(SE_vals), label=f"w = {w:.1f} mm")
 
 ax.set_xlabel("Frequenz f [GHz]")
 ax.set_ylabel("Dämpfung SE")
-ax.set_title(f"SE über Frequenz (d = {d_ref} mm konstant)")
+ax.set_title(f"Einzelgitter, Variation Maschenweite (d = {d_ref} mm konstant)")
 ax.grid(True, alpha=0.3)
 ax.legend()
 plt.show()
@@ -248,11 +250,11 @@ plt.show()
 fig, ax = plt.subplots(figsize=(8, 5))
 for d in d_list:
     SE_vals, _ = einzelgitter(w_ref, d)
-    ax.plot(f_GHz, np.asarray(SE_vals), label=f"d = {d:.2f} mm")
+    ax.semilogx(f_GHz, np.asarray(SE_vals), label=f"d = {d:.2f} mm")
 
 ax.set_xlabel("Frequenz f [GHz]")
 ax.set_ylabel("Dämpfung SE")
-ax.set_title(f"SE über Frequenz (w = {w_ref} mm konstant)")
+ax.set_title(f"Einzelgitter, Variation Drahtdurchmesser (w = {w_ref} mm konstant)")
 ax.grid(True, alpha=0.3)
 ax.legend()
 plt.show()
@@ -270,21 +272,21 @@ w1_ref = 2.0      # konstante Maschenweite, wenn d variiert wird [mm]
 d1_ref = 0.5      # konstanter Drahtdurchmesser, wenn w variiert wird [mm]
 abstand_ref = 5
 
-# --- Varierende Bereiche (je 8 Werte) -------------------------
-w_list = np.linspace(1.0, 10.0, 10)
-d_list = np.linspace(0.1, 1.0, 10)
-abstand_list = np.linspace(2, 20, 10)
-scale_list = np.linspace(0.1, 1, 10)
+# --- Varierende Bereiche (je 4 Werte) -------------------------
+w_list = np.linspace(1.0, 10.0, 4)
+d_list = np.linspace(0.1, 1.0, 4)
+abstand_list = np.linspace(2, 20, 4)
+scale_list = np.linspace(0.1, 1, 4)
 
 # --- Plot 1: w und d konstant, abstand variiert ---
 fig, ax = plt.subplots(figsize=(8, 5))
 for abstand in abstand_list:
     SE_vals = doppelgitter(w_ref, d_ref, w_ref, d_ref, abstand)
-    ax.plot(f_GHz, np.asarray(SE_vals), label=f"abstand = {abstand:.1f} mm")
+    ax.semilogx(f_GHz, np.asarray(SE_vals), label=f"abstand = {abstand:.1f} mm")
 
 ax.set_xlabel("Frequenz f [GHz]")
 ax.set_ylabel("Dämpfung SE")
-ax.set_title(f"SE über Frequenz (d = {d_ref} mm, w = {w_ref} konstant)")
+ax.set_title(f"Einzelgitter, Variation Maschenweite (d = {d_ref} mm, w = {w_ref} konstant)")
 ax.grid(True, alpha=0.3)
 ax.legend()
 plt.show()
@@ -294,7 +296,7 @@ plt.show()
 fig, ax = plt.subplots(figsize=(8, 5))
 for d in d_list:
     SE_vals = doppelgitter(w_ref, d, w_ref, d, abstand_ref)
-    ax.plot(f_GHz, np.asarray(SE_vals), label=f"d = {d:.2f} mm")
+    ax.semilogx(f_GHz, np.asarray(SE_vals), label=f"d = {d:.2f} mm")
 
 ax.set_xlabel("Frequenz f [GHz]")
 ax.set_ylabel("Dämpfung SE")
@@ -308,7 +310,7 @@ plt.show()
 fig, ax = plt.subplots(figsize=(8, 5))
 for w in w_list:
     SE_vals = doppelgitter(w, d_ref, w, d_ref, abstand)
-    ax.plot(f_GHz, np.asarray(SE_vals), label=f"w = {w:.2f} mm")
+    ax.semilogx(f_GHz, np.asarray(SE_vals), label=f"w = {w:.2f} mm")
 
 ax.set_xlabel("Frequenz f [GHz]")
 ax.set_ylabel("Dämpfung SE")
@@ -322,7 +324,7 @@ plt.show()
 fig, ax = plt.subplots(figsize=(8, 5))
 for scale in scale_list:
     SE_vals = doppelgitter(w_ref, d_ref, scale*w_ref, scale*d_ref, abstand_ref)
-    ax.plot(f_GHz, np.asarray(SE_vals), label=f"scale = {scale:.2f}")
+    ax.semilogx(f_GHz, np.asarray(SE_vals), label=f"scale = {scale:.2f}")
     # SE_vals = doppelgitter(scale * w_ref, scale * d_ref, w_ref, d_ref, abstand_ref)
     # ax.plot(f_GHz, np.asarray(SE_vals), label=f"scale = {scale:.2f} x")
 
