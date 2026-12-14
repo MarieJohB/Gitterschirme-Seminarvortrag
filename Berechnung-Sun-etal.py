@@ -105,12 +105,12 @@ SE_buch = einzelgitter_gonschorek(w_test, d_test)
 
 plt.semilogx( f_GHz, SE_buch,   color='green',    linestyle='-',    linewidth=2,    label='Vergleich mit Buch')
 
-plt.xlabel('Frequenz (GHz)', fontsize=12)
-plt.ylabel('Schirmdämpfung SE (dB)', fontsize=12)
-plt.title(    'Vergleich mit Buch',    fontsize=14)
+plt.xlabel('Frequenz (GHz)', fontsize=16)
+plt.ylabel('Schirmdämpfung SE (dB)', fontsize=16)
+plt.title(    'Vergleich mit Buch',    fontsize=18)
 plt.xlim(min(f_GHz), max(f_GHz))
 plt.grid(True, which='both', linestyle=':', alpha=0.7)
-plt.legend(fontsize=10, loc='best')
+plt.legend(fontsize=14, loc='best')
 plt.tight_layout()
 plt.show()
 
@@ -179,13 +179,13 @@ plt.semilogx(    f_GHz, SE_grob,    color='purple',    linestyle='--',    linewi
 plt.semilogx(    f_GHz, SE_doppel_grob,    color='green',    linestyle='-',    linewidth=2,    label='Doppelgitter grob')
 
 
-plt.xlabel('Frequenz (GHz)', fontsize=12)
-plt.ylabel('Schirmdämpfung SE (dB)', fontsize=12)
-plt.title(    'Vergleich der Schirmdämpfung verschiedener Gitterkonfigurationen',    fontsize=14)
+plt.xlabel('Frequenz (GHz)', fontsize=16)
+plt.ylabel('Schirmdämpfung SE (dB)', fontsize=16)
+plt.title(    'Vergleich der Schirmdämpfung verschiedener Gitterkonfigurationen',    fontsize=18)
 plt.xlim(min(f_GHz), max(f_GHz))
 #plt.ylim(0, 120)
 plt.grid(True, which='both', linestyle=':', alpha=0.7)
-plt.legend(fontsize=10, loc='best')
+plt.legend(fontsize=16, loc='best')
 plt.tight_layout()
 plt.show()
 
@@ -210,12 +210,12 @@ plt.semilogx( f_GHz, SE_3,   color='green',    linestyle='-',    linewidth=2,   
 
 
 
-plt.xlabel('Frequenz (GHz)', fontsize=12)
-plt.ylabel('Schirmdämpfung SE (dB)', fontsize=12)
-plt.title(    'Vergleich mit Paper',    fontsize=14)
+plt.xlabel('Frequenz (GHz)', fontsize=16)
+plt.ylabel('Schirmdämpfung SE (dB)', fontsize=16)
+plt.title(    'Vergleich mit Paper',    fontsize=16)
 plt.xlim(min(f_GHz), max(f_GHz))
 plt.grid(True, which='both', linestyle=':', alpha=0.7)
-plt.legend(fontsize=10, loc='best')
+plt.legend(fontsize=16, loc='best')
 plt.tight_layout()
 plt.show()
 
@@ -239,11 +239,11 @@ for w in w_list:
     SE_vals, _ = einzelgitter(w, d_ref)
     ax.semilogx(f_GHz, np.asarray(SE_vals), label=f"w = {w:.1f} mm")
 
-ax.set_xlabel("Frequenz f [GHz]")
-ax.set_ylabel("Dämpfung SE")
-ax.set_title(f"Einzelgitter, Variation Maschenweite (d = {d_ref} mm konstant)")
+ax.set_xlabel("Frequenz f [GHz]", fontsize=16)
+ax.set_ylabel("Dämpfung SE", fontsize=16)
+ax.set_title(f"Einzelgitter, Variation Maschenweite (d = {d_ref} mm konstant)", fontsize=16)
 ax.grid(True, alpha=0.3)
-ax.legend()
+ax.legend(fontsize=16)
 plt.show()
 
 # --- Plot 2: d variiert, w konstant ---
@@ -252,11 +252,11 @@ for d in d_list:
     SE_vals, _ = einzelgitter(w_ref, d)
     ax.semilogx(f_GHz, np.asarray(SE_vals), label=f"d = {d:.2f} mm")
 
-ax.set_xlabel("Frequenz f [GHz]")
-ax.set_ylabel("Dämpfung SE")
-ax.set_title(f"Einzelgitter, Variation Drahtdurchmesser (w = {w_ref} mm konstant)")
+ax.set_xlabel("Frequenz f [GHz]", fontsize=16)
+ax.set_ylabel("Dämpfung SE", fontsize=16)
+ax.set_title(f"Einzelgitter, Variation Drahtdurchmesser (w = {w_ref} mm konstant)", fontsize=16)
 ax.grid(True, alpha=0.3)
-ax.legend()
+ax.legend(fontsize=16)
 plt.show()
 
 
@@ -284,11 +284,11 @@ for abstand in abstand_list:
     SE_vals = doppelgitter(w_ref, d_ref, w_ref, d_ref, abstand)
     ax.semilogx(f_GHz, np.asarray(SE_vals), label=f"abstand = {abstand:.1f} mm")
 
-ax.set_xlabel("Frequenz f [GHz]")
-ax.set_ylabel("Dämpfung SE")
-ax.set_title(f"Einzelgitter, Variation Maschenweite (d = {d_ref} mm, w = {w_ref} konstant)")
+ax.set_xlabel("Frequenz f [GHz]", fontsize=16)
+ax.set_ylabel("Dämpfung SE", fontsize=16)
+ax.set_title(f"Einzelgitter, Variation Maschenweite (d = {d_ref} mm, w = {w_ref} konstant)", fontsize=16)
 ax.grid(True, alpha=0.3)
-ax.legend()
+ax.legend(fontsize=16)
 plt.show()
 
 
@@ -298,11 +298,11 @@ for d in d_list:
     SE_vals = doppelgitter(w_ref, d, w_ref, d, abstand_ref)
     ax.semilogx(f_GHz, np.asarray(SE_vals), label=f"d = {d:.2f} mm")
 
-ax.set_xlabel("Frequenz f [GHz]")
-ax.set_ylabel("Dämpfung SE")
-ax.set_title(f"SE über Frequenz (abstand = {abstand_ref} mm, w = {w_ref} konstant)")
+ax.set_xlabel("Frequenz f [GHz]", fontsize=16)
+ax.set_ylabel("Dämpfung SE", fontsize=16)
+ax.set_title(f"SE über Frequenz (abstand = {abstand_ref} mm, w = {w_ref} konstant)", fontsize=16)
 ax.grid(True, alpha=0.3)
-ax.legend()
+ax.legend(fontsize=16)
 plt.show()
 
 
@@ -312,11 +312,11 @@ for w in w_list:
     SE_vals = doppelgitter(w, d_ref, w, d_ref, abstand)
     ax.semilogx(f_GHz, np.asarray(SE_vals), label=f"w = {w:.2f} mm")
 
-ax.set_xlabel("Frequenz f [GHz]")
-ax.set_ylabel("Dämpfung SE")
-ax.set_title(f"SE über Frequenz (abstand = {abstand_ref} mm, d = {d_ref} konstant)")
+ax.set_xlabel("Frequenz f [GHz]", fontsize=16)
+ax.set_ylabel("Dämpfung SE", fontsize=16)
+ax.set_title(f"SE über Frequenz (abstand = {abstand_ref} mm, d = {d_ref} konstant)", fontsize=16)
 ax.grid(True, alpha=0.3)
-ax.legend()
+ax.legend(fontsize=16)
 plt.show()
 
 
@@ -328,10 +328,10 @@ for scale in scale_list:
     # SE_vals = doppelgitter(scale * w_ref, scale * d_ref, w_ref, d_ref, abstand_ref)
     # ax.plot(f_GHz, np.asarray(SE_vals), label=f"scale = {scale:.2f} x")
 
-ax.set_xlabel("Frequenz f [GHz]")
-ax.set_ylabel("Dämpfung SE")
-ax.set_title(f"SE über Frequenz (abstand = {abstand_ref} mm, d = {d_ref}, w = {w_ref} mit Skalierung)")
+ax.set_xlabel("Frequenz f [GHz]", fontsize=16)
+ax.set_ylabel("Dämpfung SE", fontsize=16)
+ax.set_title(f"SE über Frequenz (abstand = {abstand_ref} mm, d = {d_ref}, w = {w_ref} mit Skalierung)", fontsize=16)
 ax.grid(True, alpha=0.3)
-ax.legend()
+ax.legend(fontsize=16)
 plt.show()
 

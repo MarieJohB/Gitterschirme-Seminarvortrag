@@ -58,7 +58,7 @@ MESH_SIDE_MM = 2000.0              # mesh size in mm
 # ------------------------- core equations --------------------------
 def f_c_hex(g_mm):
     """Cutoff frequency of a hexagonal waveguide [MHz]. g in mm."""
-    return 175800 / g_mm # 96659 for hex
+    return 96659 / g_mm    # for hex
 
 
 def se_unit_hex(g_mm, d_mm, f_mhz):
@@ -83,7 +83,7 @@ def se_honeycomb(g_mm, d_mm, f_mhz, phi_rad=np.pi/2):
     f_c = f_c_hex(g_mm)
 
     # corrected term Eq. 84)
-    se_corr = se_unit_hex(g_mm, d_mm, f_mhz) + se_array(g_mm, f_mhz, phi_rad) - 20 * np.log10(2 * R * g_mm / f_mhz)
+    se_corr = se_unit_hex(g_mm, d_mm, f_mhz) + se_array(g_mm, f_mhz, phi_rad) - 20 * np.log10(2 * R * g_mm / (f_mhz*1e3))
 
     # base term
     se_base = se_unit_hex(g_mm, d_mm, f_mhz) + se_array(g_mm, f_mhz, phi_rad)
