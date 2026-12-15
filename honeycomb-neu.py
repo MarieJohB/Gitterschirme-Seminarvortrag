@@ -81,7 +81,7 @@ from BerechnungSun import *
 C0_M_S = 299_792_458.0            # Lichtgeschwindigkeit [m/s]
 C0_MM_S = C0_M_S * 1e3            # Lichtgeschwindigkeit [mm/s]
 
-FREQ_GHZ = np.linspace(0.01, 30.0, 3000)   # Paper: 0...70 GHz (Fig. 1-4)
+FREQ_GHZ = np.linspace(0.001, 30.0, 3000)   # Paper: 0...70 GHz (Fig. 1-4)
 #FREQ_GHZ = np.linspace(0.001, 20, 20000) # wie bei BerechnungSun.py
 
 # Referenzgeometrie des Papers (Fig. 1, Fig. 2, Fig. 3):
@@ -651,27 +651,34 @@ def plot_fig6():
 def plot_fig7():
     """Anwendung: SE(f) eines Hexagongitters mit der vorgegebenen Tiefe
     d = 6.35 mm (DEPTH_MM) fuer verschiedene Maschenweiten g, nach Gl. (4).
-    Zeigt direkt, welche Maschenweite bis zu welcher Frequenz ausreicht."""
-    g_values = [1.0, 1.25, 1.59, 2.0, 2.54, 3.18]
+    Zeigt direkt, welche Maschenweite bis zu welcher Frequenz ausreicht.
+    
+    Vergleich: Durchgezogene Linie = mit Korrektur (Gl. 4),
+               Gestrichelte Linie = ohne Korrektur (Gl. 3)."""
+    DEPTH_MM = 0.5
+    g_values = [ 1.0, 4.0, 7.0, 10.0]
     fig, ax = plt.subplots(figsize=(8.6, 5.8))
-    for g in g_values:
-        se = se_hex_grid(g, FREQ_GHZ, depth_mm=DEPTH_MM)
-        ax.semilogx(FREQ_GHZ, se, lw=1.6, label=f"g = {g} mm")
-
-    # # Beispiel-Anforderung aus der Praxis
-    # # Linien bei einzuhaltender Schirmung
-    # for target in (40, 60):
-    #     ax.axhline(target, color="0.4", ls="--", lw=0.9)
-    #     ax.text(69, target + 2, f"{target} dB", ha="right", fontsize=12,
-    #             color="0.25",
-    #             bbox=dict(boxstyle="round,pad=0.15", fc="w", ec="none",
-    #                       alpha=0.8))
+    colors = ["tab:blue", "tab:orange", "tab:green", "tab:red"]
+    
+    for i, g in enumerate(g_values):
+        color = colors[i]
+        # Mit Korrektur (Gl. 4) - durchgezogen
+        se_with = se_hex_grid(g, FREQ_GHZ, depth_mm=DEPTH_MM, low_freq_correction=True)
+        ax.semilogx(FREQ_GHZ, se_with, lw=1.6, color=color, 
+                   label=f"g = {g} mm (mit Korrektur)")
+        
+        # Ohne Korrektur (Gl. 3) - gestrichelt
+        se_without = se_hex_grid(g, FREQ_GHZ, depth_mm=DEPTH_MM, low_freq_correction=False)
+        ax.semilogx(FREQ_GHZ, se_without, lw=1.2, color=color, ls="--",
+                   label=f"g = {g} mm (ohne Korrektur)")
 
     ax.set_xlabel("Frequency [GHz]", fontsize=16)
     ax.set_ylabel("SE [dB]", fontsize=16)
     ax.set_title(f"SE eines Hexagongitters, d = {DEPTH_MM:g} mm", fontsize=16)
     ax.grid(True, which="both", linestyle=":", alpha=0.6)
     ax.legend(fontsize=14, loc="upper right", ncol=2)
+    plt.tick_params(axis='x', labelsize=14)
+    plt.tick_params(axis='y', labelsize=14)
     #fig.tight_layout()
     plt.show()
 
@@ -692,6 +699,174 @@ def plot_fig8():
     ax.legend(fontsize=14, loc="lower right")
     # fig.tight_layout()
     plt.show()
+
+
+
+def plot_fig9():
+
+    G_MM = 5
+    d_values = [0.1, 0.4, 0.7, 1]
+    fig, ax = plt.subplots(figsize=(8.6, 5.8))
+    colors = ["tab:blue", "tab:orange", "tab:green", "tab:red"]
+    
+    for i, d in enumerate(d_values):
+        color = colors[i]
+        # Mit Korrektur (Gl. 4) - durchgezogen
+        se_with = se_hex_grid(G_MM, FREQ_GHZ, depth_mm=d, low_freq_correction=True)
+        ax.semilogx(FREQ_GHZ, se_with, lw=1.6, color=color, 
+                   label=f"d = {d} mm (mit Korrektur)")
+        
+        # Ohne Korrektur (Gl. 3) - gestrichelt
+        se_without = se_hex_grid(G_MM, FREQ_GHZ, depth_mm=d, low_freq_correction=False)
+        ax.semilogx(FREQ_GHZ, se_without, lw=1.2, color=color, ls="--",
+                   label=f"d = {d} mm (ohne Korrektur)")
+
+    ax.set_xlabel("Frequency [GHz]", fontsize=16)
+    ax.set_ylabel("SE [dB]", fontsize=16)
+    ax.set_title(f"SE eines Hexagongitters, g = {G_MM:g} mm", fontsize=16)
+    ax.grid(True, which="both", linestyle=":", alpha=0.6)
+    ax.legend(fontsize=14, loc="upper right", ncol=2)
+    plt.tick_params(axis='x', labelsize=14)
+    plt.tick_params(axis='y', labelsize=14)
+    #fig.tight_layout()
+    plt.show()
+
+
+# ===========================================================================
+# Design-Funktion fuer Hexagongitter (analog zu Einzelgitter in BerechnungSun.py)
+# ===========================================================================
+
+def berechne_g_fuer_grenzfrequenz_hex(grenzfrequenz_GHz, se_grenzwert_dB, depth_mm, 
+                                       low_freq_correction=True):
+    """Berechnet die maximale Maschenweite g fuer ein Hexagongitter, so dass
+    die Shielding Effectiveness bei der Grenzfrequenz den angegebenen Grenzwert erreicht.
+    
+    Parameter:
+        grenzfrequenz_GHz : Frequenz, bei der SE = se_grenzwert_dB betragen soll (in GHz)
+        se_grenzwert_dB   : Gewuenschter SE-Grenzwert (in dB)
+        depth_mm          : Gittertiefe (in mm)
+        low_freq_correction : Bool, ob die Tieffrequenzkorrektur verwendet wird
+    
+    Rueckgabe:
+        g_mm : Maximale Maschenweite in mm
+    """
+    from scipy.optimize import brentq
+    
+    # Cut-off-Frequenz fuer einen Startwert
+    # f_c = 96659/g (f_c in MHz, also g in mm)
+    # Wir wollen g so waehlen, dass f_g < f_c ist (sonst gibt es keine Daempfung)
+    # f_c = 96659/g -> g = 96659/f_c (f_c in MHz)
+    # Bei 10 GHz moechten wir f_c > 10 GHz -> g < 9665.9 MHz / 10000 MHz = 0.966 mm
+    # Aber wir brauchen etwas Spielraum, also waehlen wir g etwas kleiner
+    f_c_min = grenzfrequenz_GHz * 1.5  # Cut-off sollte mindestens 1.5x der Grenzfrequenz sein
+    g_max = 96.659 / f_c_min  # g in mm (96.659 ist C aus Tabelle 1, in GHz umgerechnet)
+    
+    # Sicherstellen, dass g einen sinnvollen Bereich hat
+    g_lower = 0.3  # Minimale Maschenweite
+    g_upper = min(g_max * 2, 5.0)  # Maximale Maschenweite, aber nicht zu gross
+    
+    def optimierungsfunktion(g):
+        """Suchfunktion: SE(f_grenz, g, depth) - se_grenzwert_dB"""
+        try:
+            # Verhindere unphysikalische Werte
+            if g <= 0:
+                return 1e6
+            # Cut-off pruefen: wenn f_g > f_c, ist SE = 0
+            f_c = cutoff_frequency_GHz(g, "hexagon")
+            if grenzfrequenz_GHz >= f_c:
+                return -se_grenzwert_dB  # Zu grosser g-Wert, SE = 0
+            
+            se = se_hex_grid(g, grenzfrequenz_GHz, depth_mm=depth_mm, 
+                           low_freq_correction=low_freq_correction)
+            return float(se) - se_grenzwert_dB
+        except:
+            return 1e6
+    
+    # Pruefe, ob die Funktion an den Intervallgrenzen verschiedene Vorzeichen hat
+    f_lower = optimierungsfunktion(g_lower)
+    f_upper = optimierungsfunktion(g_upper)
+    
+    # Wenn beide Werte gleiches Vorzeichen haben, versuche andere Intervalle
+    if f_lower * f_upper > 0:
+        # Erweitere das Intervall
+        g_upper = min(g_max * 5, 10.0)
+        f_upper = optimierungsfunktion(g_upper)
+    
+    # Wenn immer noch kein Vorzeichenwechsel, nimm den Wert mit dem kleineren Fehler
+    if f_lower * f_upper > 0:
+        if abs(f_lower) < abs(f_upper):
+            return g_lower
+        else:
+            return g_upper
+    
+    # Loesung finden mit brentq (sicherer als fsolve)
+    try:
+        g_loesung = brentq(optimierungsfunktion, g_lower, g_upper, xtol=1e-4)
+    except ValueError:
+        # Wenn brentq nicht funktioniert, nimm den besseren Wert
+        g_loesung = g_lower if abs(f_lower) < abs(f_upper) else g_upper
+    
+    return g_loesung
+
+
+def plot_hex_gitter_grenzfrequenz(grenzfrequenz_GHz, se_grenzwert_dB, depth_mm, g_mm=None,
+                                   low_freq_correction=True):
+    """
+    Plottet die Shielding Effectiveness eines Hexagongitters mit
+    Grenzfrequenz, Grenzwert und der Moeglichkeit, den Vergleich mit/ohne Korrektur zu zeigen.
+    
+    Parameter:
+        grenzfrequenz_GHz : Frequenz, bei der SE = se_grenzwert_dB (in GHz)
+        se_grenzwert_dB   : Gewuenschter SE-Grenzwert (in dB)
+        depth_mm          : Gittertiefe (in mm)
+        g_mm              : Maschenweite (in mm). Wenn None, wird g berechnet.
+        low_freq_correction : Bool, ob die Tieffrequenzkorrektur verwendet wird
+    """
+    # Wenn g nicht angegeben ist, berechne es
+    if g_mm is None:
+        g_mm = berechne_g_fuer_grenzfrequenz_hex(grenzfrequenz_GHz, se_grenzwert_dB, 
+                                                  depth_mm, low_freq_correction)
+    
+    # SE berechnen
+    se_with = se_hex_grid(g_mm, FREQ_GHZ, depth_mm=depth_mm, low_freq_correction=True)
+    se_without = se_hex_grid(g_mm, FREQ_GHZ, depth_mm=depth_mm, low_freq_correction=False)
+    
+    # Plot erstellen
+    fig, ax = plt.subplots(figsize=(8, 5))
+    
+    # SE-Verlauf mit Korrektur (durchgezogen)
+    ax.semilogx(FREQ_GHZ, se_with, 'b-', lw=2, 
+               label=f'Hexagongitter (g={g_mm:.2f} mm, d={depth_mm} mm, mit Korrektur)')
+    
+    # SE-Verlauf ohne Korrektur (gestrichelt)
+    ax.semilogx(FREQ_GHZ, se_without, 'b--', lw=1.5, alpha=0.7,
+               label='Ohne Tieffrequenzkorrektur')
+    
+    # Grenzfrequenz und Grenzwert einzeichnen
+    ax.axvline(grenzfrequenz_GHz, color='black', linestyle='-.', alpha=0.7,
+               label=f'Grenzfrequenz f_g = {grenzfrequenz_GHz:.2f} GHz')
+    ax.axhline(se_grenzwert_dB, color='black', linestyle='--', alpha=0.7,
+               label=f'Grenzwert SE = {se_grenzwert_dB} dB')
+    
+    # Markierungspunkt an der Grenzfrequenz
+    idx_grenz = np.argmin(np.abs(FREQ_GHZ - grenzfrequenz_GHz))
+    ax.scatter([grenzfrequenz_GHz], [se_with[idx_grenz]], color='red', s=100, zorder=5)
+
+    
+    # Achsenbeschriftung
+    ax.set_xlabel('Frequenz f [GHz]', fontsize=16)
+    ax.set_ylabel('Schirmdämpfung SE [dB]', fontsize=16)
+    ax.set_title(f'Hexagongitter: Grenzfrequenzanalyse (d={depth_mm} mm)', fontsize=16)
+    
+    # Grid und Legende
+    ax.grid(True, alpha=0.3)
+    ax.legend(fontsize=14, loc='best')
+
+    plt.tick_params(axis='x', labelsize=14)
+    plt.tick_params(axis='y', labelsize=14)
+    plt.tight_layout()
+    plt.show()
+
 
 
 # ===========================================================================
@@ -736,10 +911,30 @@ def main1():
     #plot_fig2()
     #plot_fig3()
     #plot_fig4()
-    plot_fig5()
-    plot_fig6()
-    plot_fig7()
+    #plot_fig5()
+    #plot_fig6()
+    #plot_fig7()
     #plot_fig8()
+    #plot_fig9()
+
+    # Beispielaufruf für die Hexagongitter Grenzfrequenzanalyse
+    print("\n\n=== Hexagongitter Grenzfrequenzanalyse ===")
+    # Beispiel: Grenzfrequenz = 10 GHz, SE-Grenzwert = 60 dB, d = 2.0 mm
+    grenzfrequenz = 10.0   # GHz
+    se_grenzwert = 60      # dB
+    d = 5                # mm
+    use_correction = True  # Korrektur verwenden
+    
+    print(f"Berechne Hexagongitter für:")
+    print(f"  Grenzfrequenz: {grenzfrequenz} GHz")
+    print(f"  SE-Grenzwert:  {se_grenzwert} dB")
+    print(f"  Tiefe d:       {d} mm")
+    print(f"  Korrektur:     {'an' if use_correction else 'aus'}")
+    
+    g = berechne_g_fuer_grenzfrequenz_hex(grenzfrequenz, se_grenzwert, d, use_correction)
+    print(f"  -> Maximale Maschenweite g = {g:.2f} mm")
+    
+    plot_hex_gitter_grenzfrequenz(grenzfrequenz, se_grenzwert, d, g, use_correction)
 
     #plt.show()
 

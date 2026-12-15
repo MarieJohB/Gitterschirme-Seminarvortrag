@@ -144,7 +144,7 @@ def plot_einzelgitter_grenzfrequenz(grenzfrequenz_GHz, se_grenzwert_dB, d_mm, w_
     ax.semilogx(f_GHz, se, 'b-', lw=2, label=f'Einzelgitter (w={w_mm:.2f} mm, d={d_mm:.2f} mm)')
     
     # Grenzfrequenz und Grenzwert einzeichnen
-    ax.axvline(grenzfrequenz_GHz, color='black', linestyle='--', alpha=0.7,
+    ax.axvline(grenzfrequenz_GHz, color='black', linestyle='-.', alpha=0.7,
                label=f'Grenzfrequenz f_g = {grenzfrequenz_GHz:.2f} GHz')
     ax.axhline(se_grenzwert_dB, color='black', linestyle='--', alpha=0.7,
                label=f'Grenzwert SE = {se_grenzwert_dB} dB')
@@ -179,7 +179,7 @@ def plot_einzelgitter_grenzfrequenz(grenzfrequenz_GHz, se_grenzwert_dB, d_mm, w_
     # Text für das Steigungsdreieck
     f_mid = f_end
     se_mid = se_start - 10
-    ax.text(f_mid, se_mid, '20 dB', fontsize=14, color='gray', ha='center', va='center',
+    ax.text(f_mid, se_mid, '20 dB', fontsize=14, color='black', ha='center', va='center',
             bbox=dict(boxstyle='round,pad=0.2', facecolor='white', alpha=0.8))
     
     # Achsenbeschriftung
@@ -476,28 +476,60 @@ def main():
 
     # --- Plot 2: d variiert, w konstant ---
     fig, ax = plt.subplots(figsize=(8, 5))
-    for d in d_list:
+    
+    # Sammle alle Tiefpunkte und deren Frequenzen
+    all_peaks = []  # Liste von (f_GHz, SE_dB, color, label)
+    
+    for j, d in enumerate(d_list):
         SE_vals = doppelgitter(w_ref, d, w_ref, d, abstand_ref)
         line = ax.semilogx(f_GHz, np.asarray(SE_vals), label=f"d = {d:.2f} mm")
+        color = line[0].get_color()
 
-        # Tiefpunkte finden - alle Graphen, aber nur ersten und letzten Marker pro Graph
+        # Tiefpunkte finden
         neg_SE = -np.asarray(SE_vals)
         peaks, _ = find_peaks(neg_SE, prominence=5)
-        # Nur ersten und letzten Marker anzeigen, um Überlappung zu vermeiden
-        if len(peaks) > 0:
-            if len(peaks) > 2:
-                display_peaks = [peaks[0], peaks[-1]]
+        
+        for idx in peaks:
+            fx = f_GHz[idx]
+            fy = SE_vals[idx]
+            all_peaks.append((fx, fy, color, f"d={d:.2f}"))
+
+    # Sortiere nach Frequenz (ascending)
+    all_peaks.sort(key=lambda x: x[0])
+    
+    # Y-Position: 5 dB unter dem niedrigsten Tiefpunkt
+    if all_peaks:
+        min_se = min(p[1] for p in all_peaks)
+        base_y = min_se - 3  # Datenkoordinate
+        
+        # X-Position: logarithmischer Abstand
+        # Bei logarithmischer Achse ist gleicher Abstand in log-Frequenz = gleicher Faktor
+        # log der Frequenz für den Abstand
+        if len(all_peaks) > 1:
+            log_freqs = [np.log10(p[0]) for p in all_peaks]
+            min_log_f = min(log_freqs)
+            max_log_f = max(log_freqs)
+            # Abstand pro Marker im log-Space
+            log_spacing = (max_log_f - min_log_f) / (len(all_peaks) - 1) if len(all_peaks) > 1 else 0.1
+        
+        for i, (fx, fy, color, label) in enumerate(all_peaks):
+            # Berechne positionierte X-Koordinate mit Abstand
+            if len(all_peaks) > 1:
+                log_fx = np.log10(fx)
+                # Zentriere die Marker
+                x_pos = 10 ** (log_fx + (i - len(all_peaks)//2) * 0.05)
             else:
-                display_peaks = peaks
-            for i, idx in enumerate(display_peaks):
-                y_offset = -17 if i % 2 == 0 else -27
-                x_offset = 0 if i % 2 == 0 else -10
-                ax.scatter(f_GHz[idx], SE_vals[idx], color=line[0].get_color(), zorder=5, s=50)
-                ax.annotate(f"{f_GHz[idx]:.2f}",
-                            xy=(f_GHz[idx], SE_vals[idx]),
-                            xytext=(x_offset, y_offset), textcoords='offset points',
-                            fontsize=13, color=line[0].get_color(),
-                            bbox=dict(boxstyle='round,pad=0.2', facecolor='white', alpha=0.7))
+                x_pos = fx
+            
+            y_pos = base_y
+            
+            ax.scatter(fx, fy, color=color, zorder=5, s=50)
+            ax.annotate(f"{fx:.2f}",
+                        xy=(fx, fy),
+                        xytext=(x_pos, y_pos), textcoords='data',
+                        fontsize=13, color=color,
+                        ha='center', va='top',
+                        bbox=dict(boxstyle='round,pad=0.2', facecolor='white', alpha=0.7))
 
     ax.set_xlabel("Frequenz f [GHz]", fontsize=16)
     ax.set_ylabel("Dämpfung SE [dB]", fontsize=16)
@@ -511,28 +543,48 @@ def main():
 
     # --- Plot 3: w variiert, d konstant ---
     fig, ax = plt.subplots(figsize=(8, 5))
-    for w in w_list:
+    
+    all_peaks = []
+    
+    for j, w in enumerate(w_list):
         SE_vals = doppelgitter(w, d_ref, w, d_ref, abstand_ref)
         line = ax.semilogx(f_GHz, np.asarray(SE_vals), label=f"w = {w:.2f} mm")
+        color = line[0].get_color()
 
-        # Tiefpunkte finden - alle Graphen, aber nur ersten und letzten Marker pro Graph
         neg_SE = -np.asarray(SE_vals)
         peaks, _ = find_peaks(neg_SE, prominence=5)
-        # Nur ersten und letzten Marker anzeigen, um Überlappung zu vermeiden
-        if len(peaks) > 0:
-            if len(peaks) > 2:
-                display_peaks = [peaks[0], peaks[-1]]
+        
+        for idx in peaks:
+            fx = f_GHz[idx]
+            fy = SE_vals[idx]
+            all_peaks.append((fx, fy, color, f"w={w:.2f}"))
+
+    all_peaks.sort(key=lambda x: x[0])
+    
+    if all_peaks:
+        min_se = min(p[1] for p in all_peaks)
+        base_y = min_se - 3
+        
+        if len(all_peaks) > 1:
+            log_freqs = [np.log10(p[0]) for p in all_peaks]
+            log_spacing = (max(log_freqs) - min(log_freqs)) / (len(all_peaks) - 1) if len(all_peaks) > 1 else 0.1
+        
+        for i, (fx, fy, color, label) in enumerate(all_peaks):
+            if len(all_peaks) > 1:
+                log_fx = np.log10(fx)
+                x_pos = 10 ** (log_fx + (i - len(all_peaks)//2) * 0.05)
             else:
-                display_peaks = peaks
-            for i, idx in enumerate(display_peaks):
-                y_offset = -17 if i % 2 == 0 else -27
-                x_offset = 0 if i % 2 == 0 else -10
-                ax.scatter(f_GHz[idx], SE_vals[idx], color=line[0].get_color(), zorder=5, s=50)
-                ax.annotate(f"{f_GHz[idx]:.2f}",
-                            xy=(f_GHz[idx], SE_vals[idx]),
-                            xytext=(x_offset, y_offset), textcoords='offset points',
-                            fontsize=13, color=line[0].get_color(),
-                            bbox=dict(boxstyle='round,pad=0.2', facecolor='white', alpha=0.7))
+                x_pos = fx
+            
+            y_pos = base_y
+            
+            ax.scatter(fx, fy, color=color, zorder=5, s=50)
+            ax.annotate(f"{fx:.2f}",
+                        xy=(fx, fy),
+                        xytext=(x_pos, y_pos), textcoords='data',
+                        fontsize=13, color=color,
+                        ha='center', va='top',
+                        bbox=dict(boxstyle='round,pad=0.2', facecolor='white', alpha=0.7))
 
     ax.set_xlabel("Frequenz f [GHz]", fontsize=16)
     ax.set_ylabel("Dämpfung SE [dB]", fontsize=16)
@@ -546,28 +598,48 @@ def main():
 
     # --- Plot 4: w und d variiert, abstand konstant ---
     fig, ax = plt.subplots(figsize=(8, 5))
-    for scale in scale_list:
+    
+    all_peaks = []
+    
+    for j, scale in enumerate(scale_list):
         SE_vals = doppelgitter(w_ref, d_ref, scale*w_ref, scale*d_ref, abstand_ref)
         line = ax.semilogx(f_GHz, np.asarray(SE_vals), label=f"scale = {scale:.2f}")
-        
-        # Tiefpunkte finden - alle Graphen, aber nur ersten und letzten Marker pro Graph
+        color = line[0].get_color()
+
         neg_SE = -np.asarray(SE_vals)
         peaks, _ = find_peaks(neg_SE, prominence=5)
-        # Nur ersten und letzten Marker anzeigen, um Überlappung zu vermeiden
-        if len(peaks) > 0:
-            if len(peaks) > 2:
-                display_peaks = [peaks[0], peaks[-1]]
+        
+        for idx in peaks:
+            fx = f_GHz[idx]
+            fy = SE_vals[idx]
+            all_peaks.append((fx, fy, color, f"scale={scale:.2f}"))
+
+    all_peaks.sort(key=lambda x: x[0])
+    
+    if all_peaks:
+        min_se = min(p[1] for p in all_peaks)
+        base_y = min_se - 3
+        
+        if len(all_peaks) > 1:
+            log_freqs = [np.log10(p[0]) for p in all_peaks]
+            log_spacing = (max(log_freqs) - min(log_freqs)) / (len(all_peaks) - 1) if len(all_peaks) > 1 else 0.1
+        
+        for i, (fx, fy, color, label) in enumerate(all_peaks):
+            if len(all_peaks) > 1:
+                log_fx = np.log10(fx)
+                x_pos = 10 ** (log_fx + (i - len(all_peaks)//2) * 0.05)
             else:
-                display_peaks = peaks
-            for i, idx in enumerate(display_peaks):
-                y_offset = -17 if i % 2 == 0 else -27
-                x_offset = 0 if i % 2 == 0 else -10
-                ax.scatter(f_GHz[idx], SE_vals[idx], color=line[0].get_color(), zorder=5, s=50)
-                ax.annotate(f"{f_GHz[idx]:.2f}",
-                            xy=(f_GHz[idx], SE_vals[idx]),
-                            xytext=(x_offset, y_offset), textcoords='offset points',
-                            fontsize=13, color=line[0].get_color(),
-                            bbox=dict(boxstyle='round,pad=0.2', facecolor='white', alpha=0.7))
+                x_pos = fx
+            
+            y_pos = base_y
+            
+            ax.scatter(fx, fy, color=color, zorder=5, s=50)
+            ax.annotate(f"{fx:.2f}",
+                        xy=(fx, fy),
+                        xytext=(x_pos, y_pos), textcoords='data',
+                        fontsize=13, color=color,
+                        ha='center', va='top',
+                        bbox=dict(boxstyle='round,pad=0.2', facecolor='white', alpha=0.7))
 
     ax.set_xlabel("Frequenz f [GHz]", fontsize=16)
     ax.set_ylabel("Dämpfung SE [dB]", fontsize=16)
