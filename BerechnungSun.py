@@ -9,7 +9,7 @@ c0 = 299792458  # m/s
 
 # Berechnung der Wellenlänge in mm
 # f_GHz kann ein einzelner Wert oder ein NumPy-Array sein
-f_GHz = np.linspace(0.001, 30, 20000)
+f_GHz = np.linspace(0.001, 30, 200000)
 #f_GHz = np.linspace(1.5, 4.5, 20000)
 lambda_m = c0 / (f_GHz * 1e9)
 lambda_mm = c0 / (f_GHz * 1e9) * 1e3
@@ -43,6 +43,161 @@ def einzelgitter(w, d):
     gamma = (1 - z) / (1 + z)
 
     return SE, gamma
+
+
+def einzelgitter_berechnung(w, d):
+    """
+    Berechnet SE und Gamma für ein Einzelgitter.
+    
+    Parameter:
+        w : Maschenweite in mm
+        d : Drahtdurchmesser in mm
+    
+    Rueckgabe:
+        SE  : Schirmdaempfung in dB
+        gamma : Impedanzfaktor
+    """
+    w_m = np.asarray(w) * 1e-3
+    d_m = np.asarray(d) * 1e-3
+    
+    # Effektive Gitterweite (Gl. 5)
+    wEff = w_m - 0.95 * d_m
+    
+    # Flächeninduktivität (Gl. 4)
+    Ls = mu0 * wEff / (2 * np.pi) * (np.log(1/(1 - np.exp(-np.pi * d_m / wEff))))
+    
+    # Impedanz (Gl. 2a)
+    z = 1j * omega * Ls / eta0
+    
+    # Transmission (Gl. 1)
+    T = 2 * z / (1 + 2 * z)
+    
+    # Schirmdämpfung (Gl. 3)
+    SE = -20 * np.log10(np.abs(T))
+    
+    # Impedanzfaktor (Gl. 13)
+    gamma = (1 - z) / (1 + z)
+    
+    return SE, gamma
+
+
+def berechne_w_fuer_grenzfrequenz(grenzfrequenz_GHz, se_grenzwert_dB, d_mm):
+    """
+    Berechnet die maximale Maschenweite w fuer ein Einzelgitter, so dass
+    die Shielding Effectiveness bei der Grenzfrequenz den angegebenen Grenzwert erreicht.
+    
+    Parameter:
+        grenzfrequenz_GHz : Frequenz, bei der SE = se_grenzwert_dB betragen soll (in GHz)
+        se_grenzwert_dB   : Gewuenschter SE-Grenzwert (in dB)
+        d_mm              : Drahtdurchmesser (in mm)
+    
+    Rueckgabe:
+        w_mm : Maximale Maschenweite in mm
+    """
+    from scipy.optimize import fsolve
+    
+    def optimierungsfunktion(w):
+        """Suchfunktion: SE(f_grenz, w, d) - se_grenzwert_dB = 0"""
+        try:
+            se, _ = einzelgitter_berechnung(w, d_mm)
+            # Interpoliere SE bei der Grenzfrequenz
+            idx = np.argmin(np.abs(f_GHz - grenzfrequenz_GHz))
+            return se[idx] - se_grenzwert_dB
+        except:
+            return 1e6  # Großer Wert fuer ungultige Eingabe
+    
+    # Startwert fuer w (etwas kleiner als d)
+    w_start = d_mm * 2
+    
+    # Loesung finden
+    w_loesung = fsolve(optimierungsfunktion, w_start)[0]
+    
+    # Sicherstellen, dass w > d ist (physikalisch sinnvoll)
+    if w_loesung <= d_mm:
+        w_loesung = d_mm * 1.1
+    
+    return w_loesung
+
+
+def plot_einzelgitter_grenzfrequenz(grenzfrequenz_GHz, se_grenzwert_dB, d_mm, w_mm=None):
+    """
+    Plottet die Shielding Effectiveness eines Einzelgitters mit
+    Grenzfrequenz, Grenzwert und Steigungsdreieck.
+    
+    Parameter:
+        grenzfrequenz_GHz : Frequenz, bei der SE = se_grenzwert_dB (in GHz)
+        se_grenzwert_dB   : Gewuenschter SE-Grenzwert (in dB)
+        d_mm              : Drahtdurchmesser (in mm)
+        w_mm              : Maschenweite (in mm). Wenn None, wird w berechnet.
+    """
+    # Wenn w nicht angegeben ist, berechne es
+    if w_mm is None:
+        w_mm = berechne_w_fuer_grenzfrequenz(grenzfrequenz_GHz, se_grenzwert_dB, d_mm)
+    
+    # SE berechnen
+    se, gamma = einzelgitter_berechnung(w_mm, d_mm)
+    
+    # Plot erstellen
+    fig, ax = plt.subplots(figsize=(8, 5))
+    
+    # SE-Verlauf plotten
+    ax.semilogx(f_GHz, se, 'b-', lw=2, label=f'Einzelgitter (w={w_mm:.2f} mm, d={d_mm:.2f} mm)')
+    
+    # Grenzfrequenz und Grenzwert einzeichnen
+    ax.axvline(grenzfrequenz_GHz, color='black', linestyle='--', alpha=0.7,
+               label=f'Grenzfrequenz f_g = {grenzfrequenz_GHz:.2f} GHz')
+    ax.axhline(se_grenzwert_dB, color='black', linestyle='--', alpha=0.7,
+               label=f'Grenzwert SE = {se_grenzwert_dB} dB')
+    
+    # Markierungspunkt an der Grenzfrequenz
+    idx_grenz = np.argmin(np.abs(f_GHz - grenzfrequenz_GHz))
+    ax.scatter([grenzfrequenz_GHz], [se[idx_grenz]], color='red', s=100, zorder=5)
+    
+    # Steigungsdreieck einzeichnen (20 dB pro Dekade) - grau gestrichelt
+    # Von 10^-2 GHz bis 10^-1 GHz
+    f_start = 1e-2  # 0.01 GHz
+    f_end = 1e-1    # 0.1 GHz
+    
+    # SE-Werte an den Endpunkten interpolieren
+    idx_start = np.argmin(np.abs(f_GHz - f_start))
+    idx_end = np.argmin(np.abs(f_GHz - f_end))
+    
+    se_start = np.interp(f_start, f_GHz, se)
+    se_end = np.interp(f_end, f_GHz, se)
+    
+    # Paralleler Abfall um -20 dB (für eine Dekade)
+    se_end_parallel = se_start - 20
+    
+    # Dreieckslinien gestrichelt
+    # Grundlinie (Frequenzachse)
+    ax.plot([f_start, f_end], [se_start, se_start], 'black', linestyle='--', lw=1.5, alpha=0.8)
+    # Senkrechter Abfall um -20 dB
+    ax.plot([f_end, f_end], [se_start, se_end_parallel], 'black', linestyle='--', lw=1.5, alpha=0.8)
+    # Diagonale zur actual SE-Kurve
+    ax.plot([f_start, f_end], [se_start, se_end_parallel], 'black', linestyle=':', lw=1, alpha=0.6)
+    
+    # Text für das Steigungsdreieck
+    f_mid = f_end
+    se_mid = se_start - 10
+    ax.text(f_mid, se_mid, '20 dB', fontsize=14, color='gray', ha='center', va='center',
+            bbox=dict(boxstyle='round,pad=0.2', facecolor='white', alpha=0.8))
+    
+    # Achsenbeschriftung
+    ax.set_xlabel('Frequenz f [GHz]', fontsize=16)
+    ax.set_ylabel('Schirmdämpfung SE [dB]', fontsize=16)
+    ax.set_title(f'Einzelgitter: Grenzfrequenzanalyse (d={d_mm} mm, w={w_mm:.2f} mm)', fontsize=16)
+    
+    # Grid und Legende
+    ax.grid(True, alpha=0.3)
+    ax.legend(fontsize=16, loc='lower left')
+    
+    # Achsenlimits
+    ax.set_xlim(f_GHz[0], f_GHz[-1])
+    ax.set_ylim(0, max(se.max(), se_grenzwert_dB) + 10)
+    plt.tick_params(axis='x', labelsize=14)
+    plt.tick_params(axis='y', labelsize=14)
+    plt.tight_layout()
+    plt.show()
 
 
 
@@ -245,7 +400,7 @@ def main():
         ax.semilogx(f_GHz, np.asarray(SE_vals), label=f"w = {w:.1f} mm")
 
     ax.set_xlabel("Frequenz f [GHz]", fontsize=16)
-    ax.set_ylabel("Dämpfung SE", fontsize=16)
+    ax.set_ylabel("Dämpfung SE [dB]", fontsize=16)
     ax.set_title(f"Einzelgitter, Variation Maschenweite (d = {d_ref} mm konstant)", fontsize=16)
     ax.grid(True, alpha=0.3)
     ax.legend(fontsize=16)
@@ -260,7 +415,7 @@ def main():
         ax.semilogx(f_GHz, np.asarray(SE_vals), label=f"d = {d:.2f} mm")
 
     ax.set_xlabel("Frequenz f [GHz]", fontsize=16)
-    ax.set_ylabel("Dämpfung SE", fontsize=16)
+    ax.set_ylabel("Dämpfung SE [dB]", fontsize=16)
     ax.set_title(f"Einzelgitter, Variation Drahtdurchmesser (w = {w_ref} mm konstant)", fontsize=16)
     ax.grid(True, alpha=0.3)
     ax.legend(fontsize=16)
@@ -284,24 +439,22 @@ def main():
     # --- Varierende Bereiche (je 4 Werte) -------------------------
     w_list = np.linspace(1.0, 15.0, 4)
     d_list = np.linspace(0.1, 1.5, 4)
-    abstand_list = np.linspace(2, 20, 4)
+    abstand_list = np.linspace(10, 40, 4)
     scale_list = np.linspace(0.1, 1, 4)
 
     # --- Plot 1: w und d konstant, abstand variiert ---
-    # Marker nur beim letzten Graphen (abstand=20mm) anzeigen, da bei kleinen abständen Tiefpunkte nicht sichtbar
     fig, ax = plt.subplots(figsize=(8, 5))
     for abstand in abstand_list:
         SE_vals = doppelgitter(w_ref, d_ref, w_ref, d_ref, abstand)
         line = ax.semilogx(f_GHz, np.asarray(SE_vals), label=f"Abstand = {abstand:.1f} mm")
         
-        # Tiefpunkte finden - nur für den letzten Graphen (abstand=20mm)
+        # Tiefpunkte finden - alle Graphen
         neg_SE = -np.asarray(SE_vals)
         peaks, _ = find_peaks(neg_SE, prominence=5)
-        # Nur beim letzten Graphen (abstand_list[-1] = 20mm) Marker anzeigen
-        if len(peaks) > 0 and abstand == abstand_list[-1]:
-            # Alle Marker anzeigen, aber mit abwechselnder Position für bessere Lesbarkeit
-            display_peaks = peaks
-            for i, idx in enumerate(display_peaks):
+        # Alle Tiefpunkte anzeigen
+        if len(peaks) > 0:
+            for i, idx in enumerate(peaks):
+                # Abwechselnde x-Position für bessere Lesbarkeit
                 y_offset = -20
                 x_offset = 0 if i % 2 == 0 else -10
                 ax.scatter(f_GHz[idx], SE_vals[idx], color=line[0].get_color(), zorder=5, s=50)
@@ -312,7 +465,7 @@ def main():
                             bbox=dict(boxstyle='round,pad=0.2', facecolor='white', alpha=0.7))
 
     ax.set_xlabel("Frequenz f [GHz]", fontsize=16)
-    ax.set_ylabel("Dämpfung SE", fontsize=16)
+    ax.set_ylabel("Dämpfung SE [dB]", fontsize=16)
     ax.set_title(f"Doppelgitter, Variation Abstand (d = {d_ref} mm, w = {w_ref} mm)", fontsize=16)
     ax.grid(True, alpha=0.3)
     ax.legend(fontsize=16)
@@ -347,7 +500,7 @@ def main():
                             bbox=dict(boxstyle='round,pad=0.2', facecolor='white', alpha=0.7))
 
     ax.set_xlabel("Frequenz f [GHz]", fontsize=16)
-    ax.set_ylabel("Dämpfung SE", fontsize=16)
+    ax.set_ylabel("Dämpfung SE [dB]", fontsize=16)
     ax.set_title(f"Doppelgitter Variation Drahtdurchmesser, (Abstand = {abstand_ref} mm, w = {w_ref} mm)", fontsize=16)
     ax.grid(True, alpha=0.3)
     ax.legend(fontsize=16)
@@ -382,7 +535,7 @@ def main():
                             bbox=dict(boxstyle='round,pad=0.2', facecolor='white', alpha=0.7))
 
     ax.set_xlabel("Frequenz f [GHz]", fontsize=16)
-    ax.set_ylabel("Dämpfung SE", fontsize=16)
+    ax.set_ylabel("Dämpfung SE [dB]", fontsize=16)
     ax.set_title(f"Doppelgitter Variation Maschenweite (Abstand = {abstand_ref} mm, d = {d_ref} mm)", fontsize=16)
     ax.grid(True, alpha=0.3)
     ax.legend(fontsize=16)
@@ -417,7 +570,7 @@ def main():
                             bbox=dict(boxstyle='round,pad=0.2', facecolor='white', alpha=0.7))
 
     ax.set_xlabel("Frequenz f [GHz]", fontsize=16)
-    ax.set_ylabel("Dämpfung SE", fontsize=16)
+    ax.set_ylabel("Dämpfung SE [dB]", fontsize=16)
     ax.set_title(f"Doppelgitter Variation Skalierung des zweiten Gitters (Abstand = {abstand_ref} mm, d1 = {d_ref} mm, w1 = {w_ref} mm)", fontsize=16)
     ax.grid(True, alpha=0.3)
     ax.legend(fontsize=16)
@@ -425,5 +578,22 @@ def main():
     plt.tick_params(axis='y', labelsize=14)
     plt.show()
 
+
+# Beispielaufruf für die Einzelgitter Grenzfrequenzanalyse
 if __name__ == "__main__":
+    # Beispiel: Grenzfrequenz = 10 GHz, SE-Grenzwert = 60 dB, d = 0.3 mm
+    grenzfrequenz = 10.0   # GHz
+    se_grenzwert = 60      # dB
+    d = 0.3                # mm
+    
+    print(f"Berechne Einzelgitter für:")
+    print(f"  Grenzfrequenz: {grenzfrequenz} GHz")
+    print(f"  SE-Grenzwert:  {se_grenzwert} dB")
+    print(f"  Drahtdurchmesser: {d} mm")
+    
+    w = berechne_w_fuer_grenzfrequenz(grenzfrequenz, se_grenzwert, d)
+    print(f"  -> Maximale Maschenweite w = {w:.2f} mm")
+    
+    plot_einzelgitter_grenzfrequenz(grenzfrequenz, se_grenzwert, d, w)
+
     main()
