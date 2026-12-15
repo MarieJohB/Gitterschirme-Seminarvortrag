@@ -73,7 +73,8 @@ import os
 import numpy as np
 import matplotlib.pyplot as plt
 from matplotlib.patches import Polygon
-from BerechnungSun import *
+from BerechnungSun import f_GHz
+from BerechnungSun import einzelgitter, einzelgitter_berechnung
 
 # ---------------------------------------------------------------------------
 # Naturkonstanten
@@ -649,34 +650,42 @@ def plot_fig6():
 
 
 def plot_fig7():
-    """Anwendung: SE(f) eines Hexagongitters mit der vorgegebenen Tiefe
-    d = 6.35 mm (DEPTH_MM) fuer verschiedene Maschenweiten g, nach Gl. (4).
-    Zeigt direkt, welche Maschenweite bis zu welcher Frequenz ausreicht.
+    """Vergleich: Hexagongitter vs Einzelgitter (Sun et al.) fuer g = w = 1 mm
     
-    Vergleich: Durchgezogene Linie = mit Korrektur (Gl. 4),
-               Gestrichelte Linie = ohne Korrektur (Gl. 3)."""
+    Hexagongitter (nach Lee et al.):
+        - Durchgezogene Linie = mit Korrektur (Gl. 4)
+        - Gestrichelte Linie = ohne Korrektur (Gl. 3)
+    
+    Einzelgitter (nach Sun et al.):
+        - Punktierte Linie = SE Einzelgitter
+    """
     DEPTH_MM = 0.5
-    g_values = [ 1.0, 4.0, 7.0, 10.0]
-    fig, ax = plt.subplots(figsize=(8.6, 5.8))
-    colors = ["tab:blue", "tab:orange", "tab:green", "tab:red"]
+    g = 1.0  # Maschenweite fuer Hexagongitter
+    w = 1.0  # Maschenweite fuer Einzelgitter
+    d_ref = 0.5  # mm fuer Einzelgitter
     
-    for i, g in enumerate(g_values):
-        color = colors[i]
-        # Mit Korrektur (Gl. 4) - durchgezogen
-        se_with = se_hex_grid(g, FREQ_GHZ, depth_mm=DEPTH_MM, low_freq_correction=True)
-        ax.semilogx(FREQ_GHZ, se_with, lw=1.6, color=color, 
-                   label=f"g = {g} mm (mit Korrektur)")
-        
-        # Ohne Korrektur (Gl. 3) - gestrichelt
-        se_without = se_hex_grid(g, FREQ_GHZ, depth_mm=DEPTH_MM, low_freq_correction=False)
-        ax.semilogx(FREQ_GHZ, se_without, lw=1.2, color=color, ls="--",
-                   label=f"g = {g} mm (ohne Korrektur)")
-
+    fig, ax = plt.subplots(figsize=(9, 6))
+    
+    # --- Hexagongitter mit Korrektur (Gl. 4) ---
+    se_with = se_hex_grid(g, FREQ_GHZ, depth_mm=DEPTH_MM, low_freq_correction=True)
+    ax.semilogx(FREQ_GHZ, se_with, lw=2, color="tab:blue", 
+               label=f'Hexagongitter g={g}mm (mit Korrektur)')
+    
+    # --- Hexagongitter ohne Korrektur (Gl. 3) ---
+    se_without = se_hex_grid(g, FREQ_GHZ, depth_mm=DEPTH_MM, low_freq_correction=False)
+    ax.semilogx(FREQ_GHZ, se_without, lw=1.5, color="tab:blue", ls="--",
+               label=f'Hexagongitter g={g}mm (ohne Korrektur)')
+    
+    # --- Einzelgitter (Sun et al.) ---
+    se_vals, _ = einzelgitter_berechnung(w, d_ref)
+    ax.semilogx(f_GHz, np.asarray(se_vals), lw=1.8, color="tab:red", ls=":",
+               label=f'Einzelgitter w={w}mm, d={d_ref}mm (Sun et al.)')
+    
     ax.set_xlabel("Frequency [GHz]", fontsize=16)
     ax.set_ylabel("SE [dB]", fontsize=16)
-    ax.set_title(f"SE eines Hexagongitters, d = {DEPTH_MM:g} mm", fontsize=16)
+    ax.set_title(f"Vergleich: Hexagongitter vs Einzelgitter (g=w=1mm, d={DEPTH_MM}mm Hex, d={d_ref}mm Sun)", fontsize=16)
     ax.grid(True, which="both", linestyle=":", alpha=0.6)
-    ax.legend(fontsize=14, loc="upper right", ncol=2)
+    ax.legend(fontsize=13, loc="upper right")
     plt.tick_params(axis='x', labelsize=14)
     plt.tick_params(axis='y', labelsize=14)
     #fig.tight_layout()
@@ -913,7 +922,7 @@ def main1():
     #plot_fig4()
     #plot_fig5()
     #plot_fig6()
-    #plot_fig7()
+    plot_fig7()
     #plot_fig8()
     #plot_fig9()
 

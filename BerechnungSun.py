@@ -9,7 +9,7 @@ c0 = 299792458  # m/s
 
 # Berechnung der Wellenlänge in mm
 # f_GHz kann ein einzelner Wert oder ein NumPy-Array sein
-f_GHz = np.linspace(0.001, 30, 200000)
+f_GHz = np.linspace(0.001, 30, 3000)
 #f_GHz = np.linspace(1.5, 4.5, 20000)
 lambda_m = c0 / (f_GHz * 1e9)
 lambda_mm = c0 / (f_GHz * 1e9) * 1e3
